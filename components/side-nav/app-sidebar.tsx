@@ -2,9 +2,12 @@
 
 import * as React from "react"
 import {
+  BarChart3,
+  CalendarClock,
   CalendarDays,
   LayoutDashboard,
   Trees,
+  Wallet,
 } from "lucide-react"
 import { NavMain } from "@/components/side-nav/nav-main"
 import { NavUser } from "@/components/side-nav/nav-user"
@@ -23,9 +26,19 @@ const navMain = [
     icon: LayoutDashboard,
   },
   {
-    title: "Bookings",
-    url: "/ui/admin/bookings",
-    icon: CalendarDays,
+    title: "Booking Slots",
+    url: "/ui/admin/slots",
+    icon: CalendarClock,
+  },
+  {
+    title: "Reports",
+    url: "/ui/admin/reports",
+    icon: BarChart3,
+  },
+  {
+    title: "Expenses",
+    url: "/ui/admin/expenses",
+    icon: Wallet,
   },
    {
     title: "Staff",

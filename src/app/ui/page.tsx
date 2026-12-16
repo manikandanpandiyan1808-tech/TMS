@@ -293,7 +293,7 @@ export default function HomePage() {
 
                             <div className="mt-7 flex flex-col gap-2.5 sm:flex-row">
                                 <Link
-                                    href="/ui/booking"
+                                    href="/ui/signup"
                                     className={cn(
                                         buttonVariants({ size: "lg" }),
                                         "h-12 gap-2 rounded-xl bg-lime-300 px-6 text-sm font-bold text-emerald-950 shadow-xl shadow-lime-300/10 transition hover:bg-lime-200"
@@ -475,7 +475,7 @@ export default function HomePage() {
                             </ul>
 
                             <Link
-                                href="/ui/booking"
+                                href="/ui/signup"
                                 className={cn(
                                     buttonVariants({ size: "lg" }),
                                     "mt-6 h-11 w-fit gap-2 rounded-xl bg-emerald-600 px-5 text-sm font-bold text-white shadow-lg shadow-emerald-600/20 hover:bg-emerald-700"
@@ -507,7 +507,7 @@ export default function HomePage() {
                                 </h2>
                             </div>
                             <Link
-                                href="/ui/booking"
+                                href="/ui/signup"
                                 className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 transition hover:text-emerald-800 dark:text-emerald-400"
                             >
                                 Start a booking
@@ -650,7 +650,7 @@ export default function HomePage() {
                                 </ul>
 
                                 <Link
-                                    href="/ui/booking"
+                                    href="/ui/signup"
                                     className={cn(
                                         buttonVariants({ size: "lg" }),
                                         "mt-6 h-11 w-full rounded-xl text-sm font-bold",
@@ -804,7 +804,7 @@ export default function HomePage() {
 
                             <div className="mt-7 flex flex-col justify-center gap-2.5 sm:flex-row">
                                 <Link
-                                    href="/ui/booking"
+                                    href="/ui/signup"
                                     className={cn(
                                         buttonVariants({ size: "lg" }),
                                         "h-12 gap-2 rounded-xl bg-lime-300 px-6 text-sm font-bold text-emerald-950 shadow-xl shadow-lime-300/10 hover:bg-lime-200"
@@ -874,7 +874,7 @@ export default function HomePage() {
                             </p>
                             <ul className="mt-4 space-y-2.5 text-xs font-medium text-slate-600 dark:text-slate-300">
                                 {[
-                                    { label: "Book a slot", href: "/ui/booking" },
+                                    { label: "Book a slot", href: "/ui/signup" },
                                     { label: "Facilities", href: "#facilities" },
                                     { label: "Pricing", href: "#pricing" },
                                     { label: "FAQ", href: "#faq" },

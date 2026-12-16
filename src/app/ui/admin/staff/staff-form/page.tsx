@@ -16,13 +16,6 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   Card,
   CardContent,
   CardDescription,
@@ -38,9 +31,6 @@ const staffFormSchema = z.object({
   password: z
     .string()
     .min(6, { message: "Password must be at least 6 characters." }),
-  role: z.enum(["admin", "customer"], {
-    message: "Please select a role.",
-  }),
 });
 
 type StaffFormValues = z.infer<typeof staffFormSchema>;
@@ -55,7 +45,6 @@ export default function CreateStaffPage() {
       name: "",
       email: "",
       password: "",
-      role: undefined,
     },
   });
 
@@ -70,7 +59,7 @@ export default function CreateStaffPage() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(data),
+        body: JSON.stringify({ ...data, role: "admin" }),
       });
 
       const result = await res.json();
@@ -171,31 +160,7 @@ export default function CreateStaffPage() {
                     )}
                   />
 
-                  {/* 4. Role */}
-                  <FormField
-                    control={form.control}
-                    name="role"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Role</FormLabel>
-                        <Select
-                          onValueChange={field.onChange}
-                          value={field.value ?? ""}
-                        >
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Select a role" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            <SelectItem value="admin">Admin</SelectItem>
-                            <SelectItem value="customer">Customer</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  {/* 4. Password end */}
                 </div>
 
                 {/* Submit Button */}

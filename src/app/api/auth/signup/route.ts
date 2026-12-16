@@ -53,7 +53,6 @@ export async function POST(request: Request) {
     );
   } catch (error) {
     console.error("SIGNUP_API_ERROR:", error);
-    console.error("SIGNUP_API_ERROR:", error); // <-- Look here!
 
     return NextResponse.json(
       { error: "Internal Server Error" },

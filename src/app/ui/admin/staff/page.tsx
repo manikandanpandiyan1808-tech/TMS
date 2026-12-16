@@ -27,7 +27,6 @@ export interface StaffMember {
   id: string;
   name: string;
   email: string;
-  role: "admin" | "customer";
   status: "active" | "inactive";
   createdAt: string;
 }
@@ -156,7 +155,6 @@ export default function StaffListPage() {
                       <TableHead className="w-[100px]">ID</TableHead>
                       <TableHead>Name</TableHead>
                       <TableHead>Email</TableHead>
-                      <TableHead>Role</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead>Created Date</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
@@ -166,7 +164,7 @@ export default function StaffListPage() {
                     {loading ? (
                       <TableRow>
                         <TableCell
-                          colSpan={7}
+                          colSpan={6}
                           className="h-32 text-center text-muted-foreground"
                         >
                           <div className="flex items-center justify-center gap-2">
@@ -186,14 +184,6 @@ export default function StaffListPage() {
                           </TableCell>
                           <TableCell className="text-muted-foreground">
                             {staff.email}
-                          </TableCell>
-                          <TableCell>
-                            <Badge
-                              variant={staff.role === "admin" ? "default" : "secondary"}
-                              className="capitalize"
-                            >
-                              {staff.role}
-                            </Badge>
                           </TableCell>
                           <TableCell>
                             <Badge
@@ -228,7 +218,7 @@ export default function StaffListPage() {
                     ) : (
                       <TableRow>
                         <TableCell
-                          colSpan={7}
+                          colSpan={6}
                           className="h-32 text-center text-muted-foreground"
                         >
                           No staff members found matching your search.

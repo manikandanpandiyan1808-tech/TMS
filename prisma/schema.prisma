@@ -20,3 +20,26 @@ model User {
   role      String   @default("customer")
   createdAt DateTime @default(now())
 }
+
+model BookingSlot {
+  id        Int      @id @default(autoincrement())
+  date      String
+  startTime String
+  endTime   String
+  price     Int
+  isPeak    Boolean  @default(false)
+  status    String   @default("available")
+  createdAt DateTime @default(now())
+
+  @@unique([date, startTime])
+}
+
+model Expense {
+  id        Int      @id @default(autoincrement())
+  title     String
+  category  String
+  amount    Int
+  date      String
+  note      String?
+  createdAt DateTime @default(now())
+}

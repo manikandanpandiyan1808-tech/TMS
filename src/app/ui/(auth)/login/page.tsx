@@ -35,8 +35,8 @@ export default function GameOnLoginPage() {
                 if (userRole === "admin") {
                     router.push("/ui/admin");
                 } else if (userRole === "customer") {
-                    // Customers land on the booking page
-                    router.push("/ui/booking");
+                    // Booking page removed; customers land on the public home page
+                    router.push("/ui");
                 } else {
                     // Fallback route if role is unexpected
                     router.push("/ui");
