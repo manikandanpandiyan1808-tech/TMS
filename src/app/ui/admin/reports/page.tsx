@@ -6,6 +6,7 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableFooter,
   TableHead,
   TableHeader,
   TableRow,
@@ -48,8 +49,9 @@ interface Expense {
   note: string;
 }
 
-interface DateSummary {
-  date: string;
+interface PeriodSummary {
+  key: string;
+  label: string;
   total: number;
   available: number;
   booked: number;
@@ -58,6 +60,8 @@ interface DateSummary {
   revenue: number;
   expenses: number;
 }
+
+type ReportPeriod = "daily" | "weekly" | "monthly";
 
 const formatDate = (date: string) => {
   const [y, m, d] = date.split("-").map(Number);
@@ -70,7 +74,54 @@ const formatDate = (date: string) => {
   });
 };
 
+const toIsoDate = (date: Date) => {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+};
+
+const parseIsoDate = (date: string) => {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
+};
+
+/** Monday of the week for a YYYY-MM-DD date. */
+const getWeekStart = (date: string) => {
+  const parsed = parseIsoDate(date);
+  const day = parsed.getDay(); // 0 = Sunday
+  const diff = (day + 6) % 7; // days since Monday
+  parsed.setDate(parsed.getDate() - diff);
+  return toIsoDate(parsed);
+};
+
+const getWeekEnd = (weekStart: string) => {
+  const parsed = parseIsoDate(weekStart);
+  parsed.setDate(parsed.getDate() + 6);
+  return toIsoDate(parsed);
+};
+
+const formatMonth = (monthKey: string) => {
+  const [y, m] = monthKey.split("-").map(Number);
+  return new Date(y, (m || 1) - 1, 1).toLocaleDateString("en-IN", {
+    month: "long",
+    year: "numeric",
+  });
+};
+
 const inr = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
+
+const emptySummary = (key: string, label: string): PeriodSummary => ({
+  key,
+  label,
+  total: 0,
+  available: 0,
+  booked: 0,
+  blocked: 0,
+  peak: 0,
+  revenue: 0,
+  expenses: 0,
+});
 
 export default function ReportsPage() {
   const [users, setUsers] = useState<User[]>([]);
@@ -78,6 +129,7 @@ export default function ReportsPage() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [period, setPeriod] = useState<ReportPeriod>("daily");
 
   async function loadReports() {
     try {
@@ -179,29 +231,16 @@ export default function ReportsPage() {
     };
   }, [users, slots, expenses]);
 
-  const dateSummaries = useMemo<DateSummary[]>(() => {
-    const map = new Map<string, DateSummary>();
-
-    const getSummary = (date: string) => {
-      let current = map.get(date);
-      if (!current) {
-        current = {
-          date,
-          total: 0,
-          available: 0,
-          booked: 0,
-          blocked: 0,
-          peak: 0,
-          revenue: 0,
-          expenses: 0,
-        };
-        map.set(date, current);
-      }
-      return current;
-    };
+  const periodSummaries = useMemo<PeriodSummary[]>(() => {
+    // First aggregate raw daily totals
+    const dailyMap = new Map<string, PeriodSummary>();
 
     for (const slot of slots) {
-      const current = getSummary(slot.date);
+      let current = dailyMap.get(slot.date);
+      if (!current) {
+        current = emptySummary(slot.date, formatDate(slot.date));
+        dailyMap.set(slot.date, current);
+      }
       current.total += 1;
       if (slot.status === "available") current.available += 1;
       else if (slot.status === "booked") {
@@ -212,14 +251,67 @@ export default function ReportsPage() {
     }
 
     for (const expense of expenses) {
-      const current = getSummary(expense.date);
+      let current = dailyMap.get(expense.date);
+      if (!current) {
+        current = emptySummary(expense.date, formatDate(expense.date));
+        dailyMap.set(expense.date, current);
+      }
       current.expenses += expense.amount;
     }
 
-    return Array.from(map.values()).sort((a, b) =>
-      a.date.localeCompare(b.date)
+    const days = Array.from(dailyMap.values());
+
+    if (period === "daily") {
+      return days.sort((a, b) => b.key.localeCompare(a.key));
+    }
+
+    const grouped = new Map<string, PeriodSummary>();
+
+    for (const day of days) {
+      const key =
+        period === "weekly" ? getWeekStart(day.key) : day.key.slice(0, 7);
+      const label =
+        period === "weekly"
+          ? `${formatDate(key)} – ${formatDate(getWeekEnd(key))}`
+          : formatMonth(key);
+
+      let target = grouped.get(key);
+      if (!target) {
+        target = emptySummary(key, label);
+        grouped.set(key, target);
+      }
+
+      target.total += day.total;
+      target.available += day.available;
+      target.booked += day.booked;
+      target.blocked += day.blocked;
+      target.peak += day.peak;
+      target.revenue += day.revenue;
+      target.expenses += day.expenses;
+    }
+
+    return Array.from(grouped.values()).sort((a, b) =>
+      b.key.localeCompare(a.key)
     );
-  }, [slots, expenses]);
+  }, [slots, expenses, period]);
+
+  const periodTotals = useMemo(() => {
+    return periodSummaries.reduce(
+      (acc, row) => ({
+        total: acc.total + row.total,
+        booked: acc.booked + row.booked,
+        revenue: acc.revenue + row.revenue,
+        expenses: acc.expenses + row.expenses,
+      }),
+      { total: 0, booked: 0, revenue: 0, expenses: 0 }
+    );
+  }, [periodSummaries]);
+
+  const periodLabels: Record<ReportPeriod, string> = {
+    daily: "Daily",
+    weekly: "Weekly",
+    monthly: "Monthly",
+  };
 
   const occupancyRate =
     stats.totalSlots > 0
@@ -264,7 +356,7 @@ export default function ReportsPage() {
             </div>
           ) : (
             <>
-              {/* Summary Cards */}
+              {/* Overall Summary Cards */}
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <Card className="shadow-sm">
                   <CardHeader className="pb-2">
@@ -346,6 +438,197 @@ export default function ReportsPage() {
                   </CardContent>
                 </Card>
               </div>
+
+              {/* Daily / Weekly / Monthly Report */}
+              <Card className="shadow-sm">
+                <CardHeader className="pb-4">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <CardTitle className="text-lg">
+                        {periodLabels[period]} Report
+                      </CardTitle>
+                      <CardDescription>
+                        Slot, revenue and expense summary grouped by{" "}
+                        {period === "daily"
+                          ? "day"
+                          : period === "weekly"
+                            ? "week (Mon – Sun)"
+                            : "month"}
+                        .
+                      </CardDescription>
+                    </div>
+
+                    <div className="flex gap-1 rounded-lg border bg-muted/40 p-1">
+                      {(["daily", "weekly", "monthly"] as ReportPeriod[]).map(
+                        (item) => (
+                          <Button
+                            key={item}
+                            type="button"
+                            size="sm"
+                            variant={period === item ? "default" : "ghost"}
+                            onClick={() => setPeriod(item)}
+                          >
+                            {periodLabels[item]}
+                          </Button>
+                        )
+                      )}
+                    </div>
+                  </div>
+                </CardHeader>
+
+                <CardContent className="space-y-4">
+                  {/* Period Totals */}
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="rounded-lg border p-3">
+                      <p className="text-xs text-muted-foreground">
+                        Slots / Booked
+                      </p>
+                      <p className="mt-1 text-xl font-bold">
+                        {periodTotals.total} / {periodTotals.booked}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border p-3">
+                      <p className="text-xs text-muted-foreground">Revenue</p>
+                      <p className="mt-1 text-xl font-bold text-emerald-600 dark:text-emerald-400">
+                        {inr(periodTotals.revenue)}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border p-3">
+                      <p className="text-xs text-muted-foreground">Expenses</p>
+                      <p className="mt-1 text-xl font-bold text-rose-600 dark:text-rose-400">
+                        {inr(periodTotals.expenses)}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border p-3">
+                      <p className="text-xs text-muted-foreground">Net</p>
+                      <p
+                        className={`mt-1 text-xl font-bold ${
+                          periodTotals.revenue - periodTotals.expenses >= 0
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-rose-600 dark:text-rose-400"
+                        }`}
+                      >
+                        {inr(periodTotals.revenue - periodTotals.expenses)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="rounded-md border overflow-hidden">
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="bg-muted/50">
+                          <TableHead>{periodLabels[period]}</TableHead>
+                          <TableHead>Total</TableHead>
+                          <TableHead>Available</TableHead>
+                          <TableHead>Booked</TableHead>
+                          <TableHead>Blocked</TableHead>
+                          <TableHead>Peak</TableHead>
+                          <TableHead>Revenue</TableHead>
+                          <TableHead>Expenses</TableHead>
+                          <TableHead>Net</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {periodSummaries.length > 0 ? (
+                          periodSummaries.map((summary) => {
+                            const net = summary.revenue - summary.expenses;
+                            return (
+                              <TableRow key={summary.key}>
+                                <TableCell className="font-medium">
+                                  {summary.label}
+                                </TableCell>
+                                <TableCell>{summary.total}</TableCell>
+                                <TableCell>
+                                  <Badge
+                                    variant="outline"
+                                    className="border-green-500/50 text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-950/30"
+                                  >
+                                    {summary.available}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell>
+                                  <Badge
+                                    variant="outline"
+                                    className="border-blue-500/50 text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/30"
+                                  >
+                                    {summary.booked}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell>
+                                  <Badge variant="secondary">
+                                    {summary.blocked}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell>{summary.peak}</TableCell>
+                                <TableCell className="font-medium">
+                                  {inr(summary.revenue)}
+                                </TableCell>
+                                <TableCell className="text-rose-600 dark:text-rose-400">
+                                  {inr(summary.expenses)}
+                                </TableCell>
+                                <TableCell
+                                  className={`font-medium ${
+                                    net >= 0
+                                      ? "text-emerald-600 dark:text-emerald-400"
+                                      : "text-rose-600 dark:text-rose-400"
+                                  }`}
+                                >
+                                  {inr(net)}
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })
+                        ) : (
+                          <TableRow>
+                            <TableCell
+                              colSpan={9}
+                              className="h-32 text-center text-muted-foreground"
+                            >
+                              No booking slot or expense data available yet.
+                            </TableCell>
+                          </TableRow>
+                        )}
+                      </TableBody>
+                      {periodSummaries.length > 0 && (
+                        <TableFooter>
+                          <TableRow className="bg-muted/50 font-semibold">
+                            <TableCell>Total</TableCell>
+                            <TableCell>{periodTotals.total}</TableCell>
+                            <TableCell>
+                              {periodSummaries.reduce(
+                                (sum, row) => sum + row.available,
+                                0
+                              )}
+                            </TableCell>
+                            <TableCell>{periodTotals.booked}</TableCell>
+                            <TableCell>
+                              {periodSummaries.reduce(
+                                (sum, row) => sum + row.blocked,
+                                0
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              {periodSummaries.reduce(
+                                (sum, row) => sum + row.peak,
+                                0
+                              )}
+                            </TableCell>
+                            <TableCell>{inr(periodTotals.revenue)}</TableCell>
+                            <TableCell className="text-rose-600 dark:text-rose-400">
+                              {inr(periodTotals.expenses)}
+                            </TableCell>
+                            <TableCell>
+                              {inr(
+                                periodTotals.revenue - periodTotals.expenses
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        </TableFooter>
+                      )}
+                    </Table>
+                  </div>
+                </CardContent>
+              </Card>
 
               {/* Slot Status Breakdown */}
               <Card className="shadow-sm">
@@ -438,96 +721,6 @@ export default function ReportsPage() {
                       </div>
                     ))
                   )}
-                </CardContent>
-              </Card>
-
-              {/* Per-date Summary */}
-              <Card className="shadow-sm">
-                <CardHeader className="pb-4">
-                  <CardTitle className="text-lg">Daily Summary</CardTitle>
-                  <CardDescription>
-                    Slot, revenue and expense summary for each date.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="rounded-md border overflow-hidden">
-                    <Table>
-                      <TableHeader>
-                        <TableRow className="bg-muted/50">
-                          <TableHead>Date</TableHead>
-                          <TableHead>Total</TableHead>
-                          <TableHead>Available</TableHead>
-                          <TableHead>Booked</TableHead>
-                          <TableHead>Blocked</TableHead>
-                          <TableHead>Peak</TableHead>
-                          <TableHead>Revenue</TableHead>
-                          <TableHead>Expenses</TableHead>
-                          <TableHead>Net</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {dateSummaries.length > 0 ? (
-                          dateSummaries.map((summary) => {
-                            const net = summary.revenue - summary.expenses;
-                            return (
-                              <TableRow key={summary.date}>
-                                <TableCell className="font-medium">
-                                  {formatDate(summary.date)}
-                                </TableCell>
-                                <TableCell>{summary.total}</TableCell>
-                                <TableCell>
-                                  <Badge
-                                    variant="outline"
-                                    className="border-green-500/50 text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-950/30"
-                                  >
-                                    {summary.available}
-                                  </Badge>
-                                </TableCell>
-                                <TableCell>
-                                  <Badge
-                                    variant="outline"
-                                    className="border-blue-500/50 text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/30"
-                                  >
-                                    {summary.booked}
-                                  </Badge>
-                                </TableCell>
-                                <TableCell>
-                                  <Badge variant="secondary">
-                                    {summary.blocked}
-                                  </Badge>
-                                </TableCell>
-                                <TableCell>{summary.peak}</TableCell>
-                                <TableCell className="font-medium">
-                                  {inr(summary.revenue)}
-                                </TableCell>
-                                <TableCell className="text-rose-600 dark:text-rose-400">
-                                  {inr(summary.expenses)}
-                                </TableCell>
-                                <TableCell
-                                  className={`font-medium ${
-                                    net >= 0
-                                      ? "text-emerald-600 dark:text-emerald-400"
-                                      : "text-rose-600 dark:text-rose-400"
-                                  }`}
-                                >
-                                  {inr(net)}
-                                </TableCell>
-                              </TableRow>
-                            );
-                          })
-                        ) : (
-                          <TableRow>
-                            <TableCell
-                              colSpan={9}
-                              className="h-32 text-center text-muted-foreground"
-                            >
-                              No booking slot or expense data available yet.
-                            </TableCell>
-                          </TableRow>
-                        )}
-                      </TableBody>
-                    </Table>
-                  </div>
                 </CardContent>
               </Card>
             </>
