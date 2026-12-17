@@ -44,6 +44,7 @@ export type BookingSlotMinAggregateOutputType = {
   price: number | null
   isPeak: boolean | null
   status: string | null
+  createdBy: string | null
   createdAt: Date | null
 }
 
@@ -55,6 +56,7 @@ export type BookingSlotMaxAggregateOutputType = {
   price: number | null
   isPeak: boolean | null
   status: string | null
+  createdBy: string | null
   createdAt: Date | null
 }
 
@@ -66,6 +68,7 @@ export type BookingSlotCountAggregateOutputType = {
   price: number
   isPeak: number
   status: number
+  createdBy: number
   createdAt: number
   _all: number
 }
@@ -89,6 +92,7 @@ export type BookingSlotMinAggregateInputType = {
   price?: true
   isPeak?: true
   status?: true
+  createdBy?: true
   createdAt?: true
 }
 
@@ -100,6 +104,7 @@ export type BookingSlotMaxAggregateInputType = {
   price?: true
   isPeak?: true
   status?: true
+  createdBy?: true
   createdAt?: true
 }
 
@@ -111,6 +116,7 @@ export type BookingSlotCountAggregateInputType = {
   price?: true
   isPeak?: true
   status?: true
+  createdBy?: true
   createdAt?: true
   _all?: true
 }
@@ -209,6 +215,7 @@ export type BookingSlotGroupByOutputType = {
   price: number
   isPeak: boolean
   status: string
+  createdBy: string
   createdAt: Date
   _count: BookingSlotCountAggregateOutputType | null
   _avg: BookingSlotAvgAggregateOutputType | null
@@ -243,6 +250,7 @@ export type BookingSlotWhereInput = {
   price?: Prisma.IntFilter<"BookingSlot"> | number
   isPeak?: Prisma.BoolFilter<"BookingSlot"> | boolean
   status?: Prisma.StringFilter<"BookingSlot"> | string
+  createdBy?: Prisma.StringFilter<"BookingSlot"> | string
   createdAt?: Prisma.DateTimeFilter<"BookingSlot"> | Date | string
 }
 
@@ -254,6 +262,7 @@ export type BookingSlotOrderByWithRelationInput = {
   price?: Prisma.SortOrder
   isPeak?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  createdBy?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -269,6 +278,7 @@ export type BookingSlotWhereUniqueInput = Prisma.AtLeast<{
   price?: Prisma.IntFilter<"BookingSlot"> | number
   isPeak?: Prisma.BoolFilter<"BookingSlot"> | boolean
   status?: Prisma.StringFilter<"BookingSlot"> | string
+  createdBy?: Prisma.StringFilter<"BookingSlot"> | string
   createdAt?: Prisma.DateTimeFilter<"BookingSlot"> | Date | string
 }, "id" | "date_startTime">
 
@@ -280,6 +290,7 @@ export type BookingSlotOrderByWithAggregationInput = {
   price?: Prisma.SortOrder
   isPeak?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  createdBy?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.BookingSlotCountOrderByAggregateInput
   _avg?: Prisma.BookingSlotAvgOrderByAggregateInput
@@ -299,6 +310,7 @@ export type BookingSlotScalarWhereWithAggregatesInput = {
   price?: Prisma.IntWithAggregatesFilter<"BookingSlot"> | number
   isPeak?: Prisma.BoolWithAggregatesFilter<"BookingSlot"> | boolean
   status?: Prisma.StringWithAggregatesFilter<"BookingSlot"> | string
+  createdBy?: Prisma.StringWithAggregatesFilter<"BookingSlot"> | string
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"BookingSlot"> | Date | string
 }
 
@@ -309,6 +321,7 @@ export type BookingSlotCreateInput = {
   price: number
   isPeak?: boolean
   status?: string
+  createdBy?: string
   createdAt?: Date | string
 }
 
@@ -320,6 +333,7 @@ export type BookingSlotUncheckedCreateInput = {
   price: number
   isPeak?: boolean
   status?: string
+  createdBy?: string
   createdAt?: Date | string
 }
 
@@ -330,6 +344,7 @@ export type BookingSlotUpdateInput = {
   price?: Prisma.IntFieldUpdateOperationsInput | number
   isPeak?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  createdBy?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -341,6 +356,7 @@ export type BookingSlotUncheckedUpdateInput = {
   price?: Prisma.IntFieldUpdateOperationsInput | number
   isPeak?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  createdBy?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -352,6 +368,7 @@ export type BookingSlotCreateManyInput = {
   price: number
   isPeak?: boolean
   status?: string
+  createdBy?: string
   createdAt?: Date | string
 }
 
@@ -362,6 +379,7 @@ export type BookingSlotUpdateManyMutationInput = {
   price?: Prisma.IntFieldUpdateOperationsInput | number
   isPeak?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  createdBy?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -373,6 +391,7 @@ export type BookingSlotUncheckedUpdateManyInput = {
   price?: Prisma.IntFieldUpdateOperationsInput | number
   isPeak?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  createdBy?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -389,6 +408,7 @@ export type BookingSlotCountOrderByAggregateInput = {
   price?: Prisma.SortOrder
   isPeak?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  createdBy?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -405,6 +425,7 @@ export type BookingSlotMaxOrderByAggregateInput = {
   price?: Prisma.SortOrder
   isPeak?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  createdBy?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -416,6 +437,7 @@ export type BookingSlotMinOrderByAggregateInput = {
   price?: Prisma.SortOrder
   isPeak?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  createdBy?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -438,6 +460,7 @@ export type BookingSlotSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   price?: boolean
   isPeak?: boolean
   status?: boolean
+  createdBy?: boolean
   createdAt?: boolean
 }, ExtArgs["result"]["bookingSlot"]>
 
@@ -449,6 +472,7 @@ export type BookingSlotSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   price?: boolean
   isPeak?: boolean
   status?: boolean
+  createdBy?: boolean
   createdAt?: boolean
 }, ExtArgs["result"]["bookingSlot"]>
 
@@ -460,6 +484,7 @@ export type BookingSlotSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   price?: boolean
   isPeak?: boolean
   status?: boolean
+  createdBy?: boolean
   createdAt?: boolean
 }, ExtArgs["result"]["bookingSlot"]>
 
@@ -471,10 +496,11 @@ export type BookingSlotSelectScalar = {
   price?: boolean
   isPeak?: boolean
   status?: boolean
+  createdBy?: boolean
   createdAt?: boolean
 }
 
-export type BookingSlotOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "date" | "startTime" | "endTime" | "price" | "isPeak" | "status" | "createdAt", ExtArgs["result"]["bookingSlot"]>
+export type BookingSlotOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "date" | "startTime" | "endTime" | "price" | "isPeak" | "status" | "createdBy" | "createdAt", ExtArgs["result"]["bookingSlot"]>
 
 export type $BookingSlotPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "BookingSlot"
@@ -487,6 +513,7 @@ export type $BookingSlotPayload<ExtArgs extends runtime.Types.Extensions.Interna
     price: number
     isPeak: boolean
     status: string
+    createdBy: string
     createdAt: Date
   }, ExtArgs["result"]["bookingSlot"]>
   composites: {}
@@ -918,6 +945,7 @@ export interface BookingSlotFieldRefs {
   readonly price: Prisma.FieldRef<"BookingSlot", 'Int'>
   readonly isPeak: Prisma.FieldRef<"BookingSlot", 'Boolean'>
   readonly status: Prisma.FieldRef<"BookingSlot", 'String'>
+  readonly createdBy: Prisma.FieldRef<"BookingSlot", 'String'>
   readonly createdAt: Prisma.FieldRef<"BookingSlot", 'DateTime'>
 }
     

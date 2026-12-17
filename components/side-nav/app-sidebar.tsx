@@ -48,6 +48,39 @@ const navMain = [
 ]
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+  const [user, setUser] = React.useState({
+    userName: "User",
+    email: "",
+    avatar: "",
+  });
+
+  React.useEffect(() => {
+    const syncUser = () => {
+      try {
+        const stored = localStorage.getItem("tms_user");
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          setUser({
+            userName: parsed.name || parsed.email || "User",
+            email: parsed.email || "",
+            avatar: "",
+          });
+        }
+      } catch {
+        // ignore invalid stored user
+      }
+    };
+
+    syncUser();
+    window.addEventListener("tms_user_updated", syncUser);
+    window.addEventListener("storage", syncUser);
+
+    return () => {
+      window.removeEventListener("tms_user_updated", syncUser);
+      window.removeEventListener("storage", syncUser);
+    };
+  }, []);
+
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader className="h-16 justify-center border-b border-slate-200 px-3 group-data-[collapsible=icon]:px-0">
@@ -65,7 +98,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <NavMain items={navMain} />
       </SidebarContent>
       <SidebarFooter className="border-t border-slate-200 p-3 group-data-[collapsible=icon]:px-0">
-        <NavUser user={{ userName: "Admin", email: "Administrator account", avatar: "" }} />
+        <NavUser user={user} />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

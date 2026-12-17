@@ -30,7 +30,12 @@ export function NavUser({
   }
 }) {
   const { isMobile } = useSidebar()
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" })
+    } catch {
+      // ignore network errors during logout
+    }
     window.localStorage.clear()
     window.sessionStorage.clear()
     window.location.replace("/ui/login")

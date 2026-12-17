@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
+import { getAuthUser } from "@/lib/auth";
 
 export async function POST(request: Request) {
   try {
@@ -60,8 +61,12 @@ export async function POST(request: Request) {
     );
   }
 }
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const authUser = await getAuthUser(request);
+    if (!authUser) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const users = await prisma.user.findMany({
       select: {
         id: true,
@@ -96,9 +101,99 @@ export async function GET() {
   }
 }
 
+// PATCH: Update a user (name, email and optionally password)
+export async function PATCH(request: Request) {
+  try {
+    const authUser = await getAuthUser(request);
+    if (!authUser) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const body = await request.json();
+    const { id, name, email, password } = body;
+
+    if (!id) {
+      return NextResponse.json({ error: "Missing user ID" }, { status: 400 });
+    }
+
+    const numericId = Number(id);
+    if (!Number.isInteger(numericId)) {
+      return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
+    }
+
+    if (
+      typeof name !== "string" ||
+      !name.trim() ||
+      typeof email !== "string" ||
+      !email.trim()
+    ) {
+      return NextResponse.json(
+        { error: "Name and email are required." },
+        { status: 400 }
+      );
+    }
+
+    const existingUser = await prisma.user.findUnique({
+      where: { id: numericId },
+    });
+    if (!existingUser) {
+      return NextResponse.json({ error: "Staff member not found" }, { status: 404 });
+    }
+
+    const emailTaken = await prisma.user.findFirst({
+      where: { email: email.trim(), NOT: { id: numericId } },
+    });
+    if (emailTaken) {
+      return NextResponse.json(
+        { error: "Email is already in use by another user." },
+        { status: 409 }
+      );
+    }
+
+    const data: { name: string; email: string; password?: string } = {
+      name: name.trim(),
+      email: email.trim(),
+    };
+
+    if (typeof password === "string" && password.trim()) {
+      if (password.length < 6) {
+        return NextResponse.json(
+          { error: "Password must be at least 6 characters." },
+          { status: 400 }
+        );
+      }
+      data.password = await bcrypt.hash(password, 10);
+    }
+
+    const updatedUser = await prisma.user.update({
+      where: { id: numericId },
+      data,
+    });
+
+    return NextResponse.json({
+      message: "Staff updated successfully",
+      user: {
+        id: updatedUser.id,
+        name: updatedUser.name,
+        email: updatedUser.email,
+        role: updatedUser.role,
+      },
+    });
+  } catch (error) {
+    console.error("UPDATE_STAFF_ERROR:", error);
+    return NextResponse.json(
+      { error: "Failed to update staff member" },
+      { status: 500 }
+    );
+  }
+}
+
 // DELETE: Delete a user by ID
 export async function DELETE(request: Request) {
   try {
+    const authUser = await getAuthUser(request);
+    if (!authUser) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
 

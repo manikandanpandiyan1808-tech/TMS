@@ -1,20 +1,20 @@
 "use client";
 
-import { useState } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import * as z from "zod";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  ArrowLeft,
+  Loader2,
+  Pencil,
+  Plus,
+  Save,
+  UserPlus,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
+import { Label } from "@/components/ui/label";
 import {
   Card,
   CardContent,
@@ -24,160 +24,330 @@ import {
 } from "@/components/ui/card";
 import Header from "@/components/global/header";
 
-// Validation schema
-const staffFormSchema = z.object({
-  name: z.string().min(2, { message: "Name must be at least 2 characters." }),
-  email: z.string().email({ message: "Please enter a valid email address." }),
-  password: z
-    .string()
-    .min(6, { message: "Password must be at least 6 characters." }),
-});
+interface StaffMember {
+  id: string;
+  name: string;
+  email: string;
+}
 
-type StaffFormValues = z.infer<typeof staffFormSchema>;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export default function CreateStaffPage() {
-  const [isLoading, setIsLoading] = useState(false);
-  const [serverError, setServerError] = useState<string | null>(null);
+function StaffForm() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const editId = searchParams.get("id");
 
-  const form = useForm<StaffFormValues>({
-    resolver: zodResolver(staffFormSchema),
-    defaultValues: {
-      name: "",
-      email: "",
-      password: "",
-    },
-  });
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
 
-  async function onSubmit(data: StaffFormValues) {
+  const [loadingStaff, setLoadingStaff] = useState(Boolean(editId));
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!editId) return;
+
+    let isMounted = true;
+
+    async function loadStaff() {
+      try {
+        const res = await fetch("/api/auth/signup");
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to load staff member");
+        }
+
+        const staff: StaffMember | undefined = data.find(
+          (item: StaffMember) => item.id === editId
+        );
+
+        if (!staff) {
+          throw new Error("Staff member not found");
+        }
+
+        if (!isMounted) return;
+
+        setName(staff.name);
+        setEmail(staff.email);
+        setPassword("");
+      } catch (err) {
+        if (isMounted) {
+          setError(
+            err instanceof Error ? err.message : "Failed to load staff member"
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setLoadingStaff(false);
+        }
+      }
+    }
+
+    loadStaff();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [editId]);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+
+    if (trimmedName.length < 2) {
+      setError("Name must be at least 2 characters.");
+      return;
+    }
+
+    if (!EMAIL_PATTERN.test(trimmedEmail)) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+
+    if (!editId && password.length < 6) {
+      setError("Password must be at least 6 characters.");
+      return;
+    }
+
+    if (editId && password && password.length < 6) {
+      setError("New password must be at least 6 characters.");
+      return;
+    }
+
+    setSubmitting(true);
+
     try {
-      setIsLoading(true);
-      setServerError(null);
-
-      // Make request to the API route (adjust path if your file is at a different location)
       const res = await fetch("/api/auth/signup", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ ...data, role: "admin" }),
+        method: editId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          editId
+            ? {
+                id: editId,
+                name: trimmedName,
+                email: trimmedEmail,
+                ...(password ? { password } : {}),
+              }
+            : {
+                name: trimmedName,
+                email: trimmedEmail,
+                password,
+                role: "admin",
+              }
+        ),
       });
 
-      const result = await res.json();
+      const data = await res.json();
 
       if (!res.ok) {
-        // If the server returned an error (e.g., 400 or 409)
-        throw new Error(result.error || "Failed to create staff member");
+        setError(
+          data.error ||
+            (editId
+              ? "Failed to update staff member"
+              : "Failed to create staff member")
+        );
+        return;
       }
 
-      alert("Staff member created successfully!");
-      form.reset();
-    } catch (error: any) {
-      console.error("Submission error:", error);
-      setServerError(error.message || "Something went wrong. Please try again.");
+      if (editId) {
+        // If the logged-in account was edited, keep the saved session in sync
+        // so the sidebar and "Created By" show the updated name/email.
+        try {
+          const stored = localStorage.getItem("tms_user");
+          if (stored) {
+            const currentUser = JSON.parse(stored);
+            if (String(currentUser?.id) === String(editId)) {
+              localStorage.setItem(
+                "tms_user",
+                JSON.stringify({
+                  ...currentUser,
+                  name: trimmedName,
+                  email: trimmedEmail,
+                })
+              );
+              window.dispatchEvent(new Event("tms_user_updated"));
+            }
+          }
+        } catch {
+          // ignore invalid stored user
+        }
+
+        router.push("/ui/admin/staff");
+        router.refresh();
+      } else {
+        alert("Staff member created successfully!");
+        setName("");
+        setEmail("");
+        setPassword("");
+      }
+    } catch {
+      setError("Could not connect to the server. Please try again.");
     } finally {
-      setIsLoading(false);
+      setSubmitting(false);
     }
   }
 
   return (
-    <div className="flex flex-col min-h-screen">
-      <Header title="Staff" />
+    <>
+      <Header title={editId ? "Edit Staff" : "Staff"} />
+      <div className="min-h-screen bg-slate-50 p-5 dark:bg-slate-950 md:p-8">
+        <div className="mx-auto max-w-3xl space-y-4">
+          <Link
+            href="/ui/admin/staff"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 transition hover:text-emerald-800 dark:text-emerald-400"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to Staff
+          </Link>
 
-      <main className="flex-1 p-3">
-        <Card className="max-w-5xl mx-auto">
-          <CardHeader>
-            <div className="w-fit">
-              <CardTitle>Create Staff</CardTitle>
-              <div className="h-1 max-w-2/3 bg-primary rounded-full mt-1.5" />
-            </div>
-            <CardDescription className="pt-1">
-              Enter the details below to add a new staff member.
-            </CardDescription>
-          </CardHeader>
-
-          <CardContent>
-            {/* Server Error Message */}
-            {serverError && (
-              <div className="mb-4 p-3 text-sm text-red-600 bg-red-50 border border-red-200 rounded-md">
-                {serverError}
+          <Card className="shadow-sm">
+            <CardHeader className="pb-4">
+              <div className="flex items-center gap-2.5">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
+                  {editId ? (
+                    <Pencil className="h-4 w-4" />
+                  ) : (
+                    <UserPlus className="h-4 w-4" />
+                  )}
+                </span>
+                <div>
+                  <CardTitle className="text-base font-semibold">
+                    {editId ? "Edit Staff" : "Create Staff"}
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    {editId
+                      ? "Update the staff member's details and save your changes. Leave password blank to keep the current password."
+                      : "Enter the details below to add a new staff member."}
+                  </CardDescription>
+                </div>
               </div>
-            )}
+            </CardHeader>
 
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                {/* 3-Column Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                  {/* 1. Name */}
-                  <FormField
-                    control={form.control}
-                    name="name"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Full Name</FormLabel>
-                        <FormControl>
-                          <Input placeholder="John Doe" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  {/* 2. Email */}
-                  <FormField
-                    control={form.control}
-                    name="email"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Email</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="email"
-                            placeholder="john.doe@example.com"
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  {/* 3. Password */}
-                  <FormField
-                    control={form.control}
-                    name="password"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Password</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="password"
-                            placeholder="••••••••"
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  {/* 4. Password end */}
+            <CardContent>
+              {error && (
+                <div className="mb-4 rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                  {error}
                 </div>
+              )}
 
-                {/* Submit Button */}
-                <div className="flex justify-end pt-2">
-                  <Button
-                    type="submit"
-                    disabled={isLoading}
-                    className="w-full md:w-auto min-w-[140px]"
-                  >
-                    {isLoading ? "Creating..." : "Create Staff"}
-                  </Button>
+              {loadingStaff ? (
+                <div className="flex items-center justify-center gap-2 py-16 text-muted-foreground">
+                  <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
+                  Loading staff member...
                 </div>
-              </form>
-            </Form>
-          </CardContent>
-        </Card>
-      </main>
-    </div>
+              ) : (
+                <form onSubmit={handleSubmit} className="space-y-6">
+                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="staff-name">Full Name</Label>
+                      <Input
+                        id="staff-name"
+                        name="name"
+                        placeholder="John Doe"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        className="h-9"
+                        required
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="staff-email">Email</Label>
+                      <Input
+                        id="staff-email"
+                        name="email"
+                        type="email"
+                        placeholder="john.doe@example.com"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className="h-9"
+                        required
+                      />
+                    </div>
+
+                    <div className="space-y-2 sm:col-span-2">
+                      <Label htmlFor="staff-password">
+                        {editId ? "New Password (optional)" : "Password"}
+                      </Label>
+                      <Input
+                        id="staff-password"
+                        name="new_password"
+                        type="password"
+                        autoComplete="new-password"
+                        placeholder={
+                          editId
+                            ? "Leave blank to keep current password"
+                            : "••••••••"
+                        }
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        className="h-9"
+                        required={!editId}
+                        minLength={editId ? undefined : 6}
+                      />
+                      {editId && (
+                        <p className="text-xs text-muted-foreground">
+                          Enter a new password to update it, or leave blank to
+                          keep the current password.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col-reverse gap-2 border-t pt-5 sm:flex-row sm:justify-end">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => router.push("/ui/admin/staff")}
+                    >
+                      <ArrowLeft className="h-4 w-4" />
+                      Cancel
+                    </Button>
+                    <Button
+                      type="submit"
+                      disabled={submitting}
+                      className="w-full sm:w-auto sm:min-w-[140px]"
+                    >
+                      {submitting ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : editId ? (
+                        <Save className="h-4 w-4" />
+                      ) : (
+                        <Plus className="h-4 w-4" />
+                      )}
+                      {submitting
+                        ? "Saving..."
+                        : editId
+                          ? "Update Staff"
+                          : "Create Staff"}
+                    </Button>
+                  </div>
+                </form>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </>
+  );
+}
+
+export default function StaffFormPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center gap-2 bg-slate-50 text-muted-foreground dark:bg-slate-950">
+          <Loader2 className="h-5 w-5 animate-spin" />
+          Loading...
+        </div>
+      }
+    >
+      <StaffForm />
+    </Suspense>
   );
 }

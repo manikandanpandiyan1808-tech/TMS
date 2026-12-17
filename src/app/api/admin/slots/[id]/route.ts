@@ -1,13 +1,20 @@
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import { getAuthUser } from "@/lib/auth";
 
 const ALLOWED_STATUSES = ["available", "booked", "blocked"];
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await getAuthUser(request);
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const { id } = await params;
     const numericId = Number(id);
 
@@ -16,18 +23,89 @@ export async function PATCH(
     }
 
     const body = await request.json();
-    const { status } = body;
+    const { date, startTime, endTime, price, isPeak, status } = body;
 
-    if (typeof status !== "string" || !ALLOWED_STATUSES.includes(status)) {
+    const data: {
+      date?: string;
+      startTime?: string;
+      endTime?: string;
+      price?: number;
+      isPeak?: boolean;
+      status?: string;
+    } = {};
+
+    if (status !== undefined) {
+      if (typeof status !== "string" || !ALLOWED_STATUSES.includes(status)) {
+        return NextResponse.json(
+          { error: "Status must be one of: available, booked, blocked." },
+          { status: 400 }
+        );
+      }
+      data.status = status;
+    }
+
+    if (date !== undefined) {
+      if (typeof date !== "string" || !DATE_PATTERN.test(date)) {
+        return NextResponse.json(
+          { error: "Date must be in YYYY-MM-DD format." },
+          { status: 400 }
+        );
+      }
+      data.date = date;
+    }
+
+    if (startTime !== undefined) {
+      if (typeof startTime !== "string" || !TIME_PATTERN.test(startTime)) {
+        return NextResponse.json(
+          { error: "Start time must be in HH:mm format." },
+          { status: 400 }
+        );
+      }
+      data.startTime = startTime;
+    }
+
+    if (endTime !== undefined) {
+      if (typeof endTime !== "string" || !TIME_PATTERN.test(endTime)) {
+        return NextResponse.json(
+          { error: "End time must be in HH:mm format." },
+          { status: 400 }
+        );
+      }
+      data.endTime = endTime;
+    }
+
+    if (data.startTime && data.endTime && data.endTime <= data.startTime) {
       return NextResponse.json(
-        { error: "Status must be one of: available, booked, blocked." },
+        { error: "End time must be after start time." },
+        { status: 400 }
+      );
+    }
+
+    if (price !== undefined) {
+      const numericPrice = Number(price);
+      if (!Number.isFinite(numericPrice) || numericPrice < 0) {
+        return NextResponse.json(
+          { error: "Price must be a valid positive number." },
+          { status: 400 }
+        );
+      }
+      data.price = Math.round(numericPrice);
+    }
+
+    if (isPeak !== undefined) {
+      data.isPeak = Boolean(isPeak);
+    }
+
+    if (Object.keys(data).length === 0) {
+      return NextResponse.json(
+        { error: "No fields to update." },
         { status: 400 }
       );
     }
 
     const slot = await prisma.bookingSlot.update({
       where: { id: numericId },
-      data: { status },
+      data,
     });
 
     return NextResponse.json({
@@ -38,11 +116,18 @@ export async function PATCH(
       price: slot.price,
       isPeak: slot.isPeak,
       status: slot.status,
+      createdBy: slot.createdBy,
       createdAt: slot.createdAt ? new Date(slot.createdAt).toISOString() : null,
     });
   } catch (error: any) {
     if (error?.code === "P2025") {
       return NextResponse.json({ error: "Slot not found" }, { status: 404 });
+    }
+    if (error?.code === "P2002") {
+      return NextResponse.json(
+        { error: "A slot with this date and start time already exists." },
+        { status: 409 }
+      );
     }
     console.error("UPDATE_SLOT_ERROR:", error);
     return NextResponse.json(
@@ -53,10 +138,14 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await getAuthUser(request);
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const { id } = await params;
     const numericId = Number(id);
 

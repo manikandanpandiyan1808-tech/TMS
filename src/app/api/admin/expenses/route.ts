@@ -1,10 +1,15 @@
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import { getAuthUser } from "@/lib/auth";
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const user = await getAuthUser(request);
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const expenses = await prisma.expense.findMany({
       orderBy: [{ date: "desc" }, { id: "desc" }],
     });
@@ -33,6 +38,10 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const user = await getAuthUser(request);
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const body = await request.json();
     const { title, category, amount, date, note } = body;
 

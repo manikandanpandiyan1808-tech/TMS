@@ -700,6 +700,7 @@ export const BookingSlotScalarFieldEnum = {
   price: 'price',
   isPeak: 'isPeak',
   status: 'status',
+  createdBy: 'createdBy',
   createdAt: 'createdAt'
 } as const
 

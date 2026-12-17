@@ -1,7 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  BarChart3,
+  CalendarDays,
+  Loader2,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  TrendingDown,
+  Wallet,
+} from "lucide-react";
 import {
   Table,
   TableBody,
@@ -20,7 +31,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import Header from "@/components/global/header";
 
 interface Expense {
@@ -47,7 +57,8 @@ const CATEGORIES = [
 const today = () => new Date().toISOString().slice(0, 10);
 
 const CATEGORY_STYLES: Record<string, string> = {
-  "Turf Rent": "border-purple-500/50 text-purple-700 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/30",
+  "Turf Rent":
+    "border-purple-500/50 text-purple-700 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/30",
   Electricity:
     "border-amber-500/50 text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30",
   "Sports Equipment (Balls)":
@@ -60,6 +71,17 @@ const CATEGORY_STYLES: Record<string, string> = {
     "border-emerald-500/50 text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30",
   Cleaning:
     "border-teal-500/50 text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/30",
+};
+
+const CATEGORY_BAR_COLORS: Record<string, string> = {
+  "Turf Rent": "bg-purple-500",
+  Electricity: "bg-amber-500",
+  "Sports Equipment (Balls)": "bg-blue-500",
+  Maintenance: "bg-rose-500",
+  Water: "bg-cyan-500",
+  "Staff Salary": "bg-emerald-500",
+  Cleaning: "bg-teal-500",
+  Other: "bg-slate-400",
 };
 
 const formatDate = (date: string) => {
@@ -75,120 +97,49 @@ const formatDate = (date: string) => {
 
 const inr = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
 
+async function fetchExpenses(): Promise<Expense[]> {
+  const res = await fetch("/api/admin/expenses");
+  const data = await res.json();
+
+  if (!res.ok) {
+    throw new Error(data.error || "Failed to fetch expenses");
+  }
+
+  return data;
+}
+
 export default function ExpensesPage() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const [title, setTitle] = useState("");
-  const [category, setCategory] = useState<string>("Turf Rent");
-  const [amount, setAmount] = useState("");
-  const [date, setDate] = useState(today());
-  const [note, setNote] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [formError, setFormError] = useState("");
-  const [editingId, setEditingId] = useState<string | null>(null);
-
   const [filterCategory, setFilterCategory] = useState("");
   const [filterMonth, setFilterMonth] = useState("");
   const [search, setSearch] = useState("");
-
-  async function loadExpenses() {
-    try {
-      setError("");
-      const res = await fetch("/api/admin/expenses");
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to fetch expenses");
-      }
-
-      setExpenses(data);
-    } catch (err: any) {
-      setError(err.message || "An unexpected error occurred");
-    } finally {
-      setLoading(false);
-    }
-  }
+  const router = useRouter();
 
   useEffect(() => {
-    loadExpenses();
-  }, []);
+    let cancelled = false;
 
-  function resetForm(keepDate = true) {
-    setTitle("");
-    setCategory("Turf Rent");
-    setAmount("");
-    setNote("");
-    if (!keepDate) setDate(today());
-    setEditingId(null);
-    setFormError("");
-  }
-
-  function startEdit(expense: Expense) {
-    setEditingId(expense.id);
-    setTitle(expense.title);
-    setCategory(expense.category);
-    setAmount(String(expense.amount));
-    setDate(expense.date);
-    setNote(expense.note);
-    setFormError("");
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setFormError("");
-    setSubmitting(true);
-
-    try {
-      const url = editingId
-        ? `/api/admin/expenses/${editingId}`
-        : "/api/admin/expenses";
-      const res = await fetch(url, {
-        method: editingId ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title,
-          category,
-          amount: Number(amount),
-          date,
-          note,
-        }),
+    fetchExpenses()
+      .then((data) => {
+        if (!cancelled) setExpenses(data);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(
+            err instanceof Error ? err.message : "An unexpected error occurred"
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
       });
 
-      const data = await res.json();
-
-      if (!res.ok) {
-        setFormError(data.error || "Failed to save expense");
-        return;
-      }
-
-      if (editingId) {
-        setExpenses((prev) =>
-          prev
-            .map((item) => (item.id === editingId ? data : item))
-            .sort(
-              (a, b) =>
-                b.date.localeCompare(a.date) || Number(b.id) - Number(a.id)
-            )
-        );
-      } else {
-        setExpenses((prev) =>
-          [data, ...prev].sort(
-            (a, b) =>
-              b.date.localeCompare(a.date) || Number(b.id) - Number(a.id)
-          )
-        );
-      }
-
-      resetForm();
-    } catch {
-      setFormError("Could not connect to the server. Please try again.");
-    } finally {
-      setSubmitting(false);
-    }
-  }
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function handleDelete(expense: Expense) {
     if (!confirm(`Delete "${expense.title}"?`)) return;
@@ -205,7 +156,6 @@ export default function ExpensesPage() {
       }
 
       setExpenses((prev) => prev.filter((item) => item.id !== expense.id));
-      if (editingId === expense.id) resetForm();
     } catch {
       alert("Could not connect to the server to delete the expense.");
     }
@@ -254,11 +204,62 @@ export default function ExpensesPage() {
     return { total, monthTotal, filteredTotal, categoryTotals };
   }, [expenses, filteredExpenses]);
 
+  const topCategory = stats.categoryTotals[0];
+
+  const kpis = [
+    {
+      label: "Total Expenses",
+      value: inr(stats.total),
+      sub: `${expenses.length} expense(s) recorded`,
+      icon: Wallet,
+      iconClass:
+        "bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400",
+      valueClass: "text-rose-600 dark:text-rose-400",
+    },
+    {
+      label: "This Month",
+      value: inr(stats.monthTotal),
+      sub: new Date().toLocaleDateString("en-IN", {
+        month: "long",
+        year: "numeric",
+      }),
+      icon: CalendarDays,
+      iconClass:
+        "bg-sky-50 text-sky-600 dark:bg-sky-950/40 dark:text-sky-400",
+      valueClass: "text-slate-900 dark:text-white",
+    },
+    {
+      label: "Filtered Total",
+      value: inr(stats.filteredTotal),
+      sub: `${filteredExpenses.length} expense(s) shown`,
+      icon: TrendingDown,
+      iconClass:
+        "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400",
+      valueClass: "text-slate-900 dark:text-white",
+    },
+    {
+      label: "Top Category",
+      value: topCategory ? topCategory.name : "—",
+      sub: topCategory
+        ? `${inr(topCategory.amount)} · ${topCategory.percent}% of total`
+        : "No expenses recorded yet",
+      icon: BarChart3,
+      iconClass:
+        "bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400",
+      valueClass: "text-slate-900 dark:text-white text-xl",
+    },
+  ];
+
   return (
     <>
-      <Header title="Expenses" />
-      <div className="min-h-screen bg-muted/40 p-6 md:p-10">
-        <div className="max-w-5xl mx-auto space-y-6">
+      <Header
+        title="Expenses"
+        actionLabel="Add New Expense"
+        actionIcon={<Plus className="h-4 w-4" />}
+        onActionClick={() => router.push("/ui/admin/expenses/expense-form")}
+      />
+      <div className="min-h-screen bg-slate-50 p-5 dark:bg-slate-950 md:p-8">
+        <div className="mx-auto max-w-6xl space-y-6">
           <div>
             <h1 className="text-2xl font-bold tracking-tight">Expenses</h1>
             <p className="text-sm text-muted-foreground">
@@ -266,219 +267,121 @@ export default function ExpensesPage() {
             </p>
           </div>
 
-          {/* Summary Cards */}
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Card className="shadow-sm">
-              <CardHeader className="pb-2">
-                <CardDescription>Total Expenses</CardDescription>
-                <CardTitle className="text-3xl">{inr(stats.total)}</CardTitle>
-              </CardHeader>
-              <CardContent className="text-xs text-muted-foreground">
-                {expenses.length} expense(s) recorded
-              </CardContent>
-            </Card>
-            <Card className="shadow-sm">
-              <CardHeader className="pb-2">
-                <CardDescription>This Month</CardDescription>
-                <CardTitle className="text-3xl">
-                  {inr(stats.monthTotal)}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="text-xs text-muted-foreground">
-                {new Date().toLocaleDateString("en-IN", {
-                  month: "long",
-                  year: "numeric",
-                })}
-              </CardContent>
-            </Card>
-            <Card className="shadow-sm">
-              <CardHeader className="pb-2">
-                <CardDescription>Filtered Total</CardDescription>
-                <CardTitle className="text-3xl">
-                  {inr(stats.filteredTotal)}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="text-xs text-muted-foreground">
-                {filteredExpenses.length} expense(s) shown
-              </CardContent>
-            </Card>
+          {/* Summary cards */}
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {kpis.map((kpi) => (
+              <Card
+                key={kpi.label}
+                className="shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+              >
+                <CardHeader className="pb-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <CardDescription className="text-xs font-medium uppercase tracking-wider">
+                      {kpi.label}
+                    </CardDescription>
+                    <span
+                      className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${kpi.iconClass}`}
+                    >
+                      <kpi.icon className="h-5 w-5" />
+                    </span>
+                  </div>
+                  <CardTitle
+                    className={`truncate text-2xl font-bold tracking-tight ${kpi.valueClass}`}
+                    title={kpi.value}
+                  >
+                    {kpi.value}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="text-xs text-muted-foreground">
+                  {kpi.sub}
+                </CardContent>
+              </Card>
+            ))}
           </div>
 
-          {/* Add / Edit Expense Form */}
+          {error && (
+            <div className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+              {error}
+            </div>
+          )}
+
+          {/* Category breakdown */}
           <Card className="shadow-sm">
             <CardHeader className="pb-4">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400">
+                  <BarChart3 className="h-4 w-4" />
+                </span>
                 <div>
-                  <CardTitle className="text-lg">
-                    {editingId ? "Edit expense" : "Add a new expense"}
+                  <CardTitle className="text-base font-semibold">
+                    Category Breakdown
                   </CardTitle>
-                  <CardDescription>
-                    {editingId
-                      ? "Update the expense details and save."
-                      : "Record a new expense with category, amount and date."}
+                  <CardDescription className="text-xs">
+                    Where the money is going across all expenses
                   </CardDescription>
                 </div>
-                {editingId && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => resetForm()}
-                  >
-                    <X className="h-4 w-4" />
-                    Cancel
-                  </Button>
-                )}
               </div>
             </CardHeader>
             <CardContent>
-              <form onSubmit={handleSubmit} className="space-y-4">
-                {formError && (
-                  <div className="rounded-md bg-destructive/15 p-3 text-sm text-destructive">
-                    {formError}
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-                  <div className="space-y-2 lg:col-span-2">
-                    <Label htmlFor="expense-title">Title</Label>
-                    <Input
-                      id="expense-title"
-                      placeholder="e.g. December turf rent"
-                      value={title}
-                      onChange={(e) => setTitle(e.target.value)}
-                      required
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="expense-category">Category</Label>
-                    <select
-                      id="expense-category"
-                      value={category}
-                      onChange={(e) => setCategory(e.target.value)}
-                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-xs transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                      required
-                    >
-                      {CATEGORIES.map((item) => (
-                        <option key={item} value={item}>
-                          {item}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="expense-amount">Amount (₹)</Label>
-                    <Input
-                      id="expense-amount"
-                      type="number"
-                      min={1}
-                      step={1}
-                      placeholder="5000"
-                      value={amount}
-                      onChange={(e) => setAmount(e.target.value)}
-                      required
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="expense-date">Date</Label>
-                    <Input
-                      id="expense-date"
-                      type="date"
-                      value={date}
-                      onChange={(e) => setDate(e.target.value)}
-                      required
-                    />
-                  </div>
+              {stats.categoryTotals.length === 0 ? (
+                <div className="flex flex-col items-center justify-center gap-1.5 py-8 text-center">
+                  <span className="grid h-10 w-10 place-items-center rounded-full bg-muted text-muted-foreground">
+                    <Wallet className="h-5 w-5" />
+                  </span>
+                  <p className="text-sm font-medium">No expenses recorded</p>
+                  <p className="text-xs text-muted-foreground">
+                    Add an expense to see the category breakdown.
+                  </p>
                 </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="expense-note">Note (optional)</Label>
-                  <Input
-                    id="expense-note"
-                    placeholder="Any extra details about this expense..."
-                    value={note}
-                    onChange={(e) => setNote(e.target.value)}
-                  />
+              ) : (
+                <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+                  {stats.categoryTotals.map((row) => (
+                    <div key={row.name} className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 text-sm">
+                        <span className="truncate font-medium">{row.name}</span>
+                        <span className="shrink-0 text-xs text-muted-foreground">
+                          {inr(row.amount)} · {row.percent}%
+                        </span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                        <div
+                          className={`h-full rounded-full ${
+                            CATEGORY_BAR_COLORS[row.name] || "bg-rose-500"
+                          }`}
+                          style={{ width: `${row.percent}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
                 </div>
-
-                <div className="flex justify-end gap-2">
-                  {editingId && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => resetForm()}
-                    >
-                      Cancel
-                    </Button>
-                  )}
-                  <Button type="submit" disabled={submitting}>
-                    {submitting ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : editingId ? (
-                      <Pencil className="h-4 w-4" />
-                    ) : (
-                      <Plus className="h-4 w-4" />
-                    )}
-                    {submitting
-                      ? "Saving..."
-                      : editingId
-                        ? "Update Expense"
-                        : "Add Expense"}
-                  </Button>
-                </div>
-              </form>
+              )}
             </CardContent>
           </Card>
 
-          {/* Category Breakdown */}
-          {stats.categoryTotals.length > 0 && (
-            <Card className="shadow-sm">
-              <CardHeader className="pb-4">
-                <CardTitle className="text-lg">Category Breakdown</CardTitle>
-                <CardDescription>
-                  Where the money is going across all expenses.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {stats.categoryTotals.map((row) => (
-                  <div key={row.name} className="space-y-1.5">
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="font-medium">{row.name}</span>
-                      <span className="text-muted-foreground">
-                        {inr(row.amount)} · {row.percent}%
-                      </span>
-                    </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                      <div
-                        className="h-full rounded-full bg-emerald-600"
-                        style={{ width: `${row.percent}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Expense List */}
+          {/* Expense list */}
           <Card className="shadow-sm">
             <CardHeader className="pb-4">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <CardTitle className="text-lg">All Expenses</CardTitle>
-                  <CardDescription>
-                    {filteredExpenses.length} expense(s) found.
-                  </CardDescription>
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex items-center gap-2.5">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400">
+                    <Wallet className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <CardTitle className="text-base font-semibold">
+                      All Expenses
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      {filteredExpenses.length} expense(s) found ·{" "}
+                      {inr(stats.filteredTotal)} total
+                    </CardDescription>
+                  </div>
                 </div>
 
-                <div className="flex flex-col gap-2 sm:flex-row">
+                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                   <select
                     value={filterCategory}
                     onChange={(e) => setFilterCategory(e.target.value)}
-                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:w-44"
+                    className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm shadow-xs outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:w-44"
                     aria-label="Filter by category"
                   >
                     <option value="">All categories</option>
@@ -492,37 +395,48 @@ export default function ExpensesPage() {
                     type="month"
                     value={filterMonth}
                     onChange={(e) => setFilterMonth(e.target.value)}
-                    className="w-full sm:w-40"
+                    className="h-9 w-full sm:w-40"
                     aria-label="Filter by month"
                   />
-                  <Input
-                    placeholder="Search expenses..."
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    className="w-full sm:w-48"
-                  />
+                  <div className="relative w-full sm:w-52">
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      placeholder="Search expenses..."
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      className="h-9 w-full pl-8"
+                    />
+                  </div>
                 </div>
               </div>
             </CardHeader>
 
             <CardContent>
-              {error && (
-                <div className="mb-4 rounded-md bg-destructive/15 p-3 text-sm text-destructive">
-                  {error}
-                </div>
-              )}
-
-              <div className="rounded-md border overflow-hidden">
+              <div className="overflow-x-auto rounded-xl border">
                 <Table>
                   <TableHeader>
-                    <TableRow className="bg-muted/50">
-                      <TableHead className="w-[70px]">ID</TableHead>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Title</TableHead>
-                      <TableHead>Category</TableHead>
-                      <TableHead>Amount</TableHead>
-                      <TableHead>Note</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
+                    <TableRow className="bg-slate-50/80 hover:bg-slate-50/80 dark:bg-slate-900/60 dark:hover:bg-slate-900/60">
+                      <TableHead className="w-[70px] text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        ID
+                      </TableHead>
+                      <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        Date
+                      </TableHead>
+                      <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        Title
+                      </TableHead>
+                      <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        Category
+                      </TableHead>
+                      <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        Amount
+                      </TableHead>
+                      <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        Note
+                      </TableHead>
+                      <TableHead className="text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        Actions
+                      </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -530,7 +444,7 @@ export default function ExpensesPage() {
                       <TableRow>
                         <TableCell
                           colSpan={7}
-                          className="h-32 text-center text-muted-foreground"
+                          className="h-40 text-center text-muted-foreground"
                         >
                           <div className="flex items-center justify-center gap-2">
                             <Loader2 className="h-5 w-5 animate-spin" />
@@ -540,11 +454,14 @@ export default function ExpensesPage() {
                       </TableRow>
                     ) : filteredExpenses.length > 0 ? (
                       filteredExpenses.map((expense) => (
-                        <TableRow key={expense.id}>
+                        <TableRow
+                          key={expense.id}
+                          className="transition-colors hover:bg-slate-50/60 dark:hover:bg-slate-900/40"
+                        >
                           <TableCell className="font-mono text-xs font-medium text-muted-foreground">
                             {expense.id}
                           </TableCell>
-                          <TableCell className="text-muted-foreground text-sm">
+                          <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
                             {formatDate(expense.date)}
                           </TableCell>
                           <TableCell className="font-medium text-foreground">
@@ -561,40 +478,56 @@ export default function ExpensesPage() {
                               {expense.category}
                             </Badge>
                           </TableCell>
-                          <TableCell className="font-medium">
+                          <TableCell className="whitespace-nowrap font-semibold text-rose-600 dark:text-rose-400">
                             {inr(expense.amount)}
                           </TableCell>
                           <TableCell className="max-w-[220px] truncate text-sm text-muted-foreground">
                             {expense.note || "—"}
                           </TableCell>
-                          <TableCell className="text-right space-x-1">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => startEdit(expense)}
-                            >
-                              <Pencil className="h-4 w-4" />
-                              Edit
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="text-destructive hover:bg-destructive/10"
-                              onClick={() => handleDelete(expense)}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                              Delete
-                            </Button>
+                          <TableCell>
+                            <div className="flex items-center justify-end gap-1">
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                title="Edit expense"
+                                aria-label={`Edit expense ${expense.id}`}
+                                onClick={() =>
+                                  router.push(
+                                    `/ui/admin/expenses/expense-form?id=${expense.id}`
+                                  )
+                                }
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                title="Delete expense"
+                                aria-label={`Delete expense ${expense.id}`}
+                                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                onClick={() => handleDelete(expense)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
                           </TableCell>
                         </TableRow>
                       ))
                     ) : (
                       <TableRow>
-                        <TableCell
-                          colSpan={7}
-                          className="h-32 text-center text-muted-foreground"
-                        >
-                          No expenses found. Add your first expense above.
+                        <TableCell colSpan={7} className="h-48 text-center">
+                          <div className="flex flex-col items-center justify-center gap-2">
+                            <span className="grid h-10 w-10 place-items-center rounded-full bg-muted text-muted-foreground">
+                              <Wallet className="h-5 w-5" />
+                            </span>
+                            <p className="text-sm font-medium">
+                              No expenses found
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              Try adjusting your filters or add your first
+                              expense.
+                            </p>
+                          </div>
                         </TableCell>
                       </TableRow>
                     )}

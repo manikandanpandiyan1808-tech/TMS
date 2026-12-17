@@ -1,7 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  Ban,
+  CalendarCheck,
+  CalendarClock,
+  CalendarDays,
+  CalendarX,
+  CheckCircle2,
+  Loader2,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+} from "lucide-react";
 import {
   Table,
   TableBody,
@@ -20,7 +33,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import Header from "@/components/global/header";
 
 interface BookingSlot {
@@ -31,14 +43,14 @@ interface BookingSlot {
   price: number;
   isPeak: boolean;
   status: "available" | "booked" | "blocked" | string;
+  createdBy: string;
   createdAt: string | null;
 }
-
-const today = () => new Date().toISOString().slice(0, 10);
 
 const formatTime = (time: string) => {
   const [hourStr, minute] = time.split(":");
   const hour = Number(hourStr);
+  if (Number.isNaN(hour)) return time;
   const suffix = hour >= 12 ? "PM" : "AM";
   const displayHour = hour % 12 === 0 ? 12 : hour % 12;
   return `${displayHour}:${minute} ${suffix}`;
@@ -56,86 +68,57 @@ const formatDate = (date: string) => {
   });
 };
 
+const inr = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
+
+const statusBadgeClass = (status: string) =>
+  status === "available"
+    ? "border-green-500/50 text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-950/30 capitalize"
+    : status === "booked"
+      ? "border-blue-500/50 text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/30 capitalize"
+      : "border-muted-foreground/30 text-muted-foreground capitalize";
+
+async function fetchSlots(): Promise<BookingSlot[]> {
+  const res = await fetch("/api/admin/slots");
+  const data = await res.json();
+
+  if (!res.ok) {
+    throw new Error(data.error || "Failed to fetch booking slots");
+  }
+
+  return data;
+}
+
 export default function BookingSlotsPage() {
   const [slots, setSlots] = useState<BookingSlot[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const [date, setDate] = useState(today());
-  const [startTime, setStartTime] = useState("06:00");
-  const [endTime, setEndTime] = useState("07:00");
-  const [price, setPrice] = useState("750");
-  const [isPeak, setIsPeak] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [formError, setFormError] = useState("");
-
   const [filterDate, setFilterDate] = useState("");
   const [search, setSearch] = useState("");
-
-  async function loadSlots() {
-    try {
-      setError("");
-      const res = await fetch("/api/admin/slots");
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to fetch booking slots");
-      }
-
-      setSlots(data);
-    } catch (err: any) {
-      setError(err.message || "An unexpected error occurred");
-    } finally {
-      setLoading(false);
-    }
-  }
+  const router = useRouter();
 
   useEffect(() => {
-    loadSlots();
-  }, []);
+    let cancelled = false;
 
-  async function handleCreateSlot(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setFormError("");
-    setSubmitting(true);
-
-    try {
-      const res = await fetch("/api/admin/slots", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          date,
-          startTime,
-          endTime,
-          price: Number(price),
-          isPeak,
-        }),
+    fetchSlots()
+      .then((data) => {
+        if (!cancelled) setSlots(data);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(
+            err instanceof Error ? err.message : "An unexpected error occurred"
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
       });
 
-      const data = await res.json();
-
-      if (!res.ok) {
-        setFormError(data.error || "Failed to create booking slot");
-        return;
-      }
-
-      setSlots((prev) =>
-        [...prev, data].sort(
-          (a, b) =>
-            a.date.localeCompare(b.date) ||
-            a.startTime.localeCompare(b.startTime)
-        )
-      );
-      setStartTime("");
-      setEndTime("");
-      setPrice("");
-      setIsPeak(false);
-    } catch {
-      setFormError("Could not connect to the server. Please try again.");
-    } finally {
-      setSubmitting(false);
-    }
-  }
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function handleStatusChange(slot: BookingSlot) {
     const nextStatus = slot.status === "booked" ? "available" : "booked";
@@ -190,19 +173,69 @@ export default function BookingSlotsPage() {
         slot.date.includes(query) ||
         slot.startTime.includes(query) ||
         slot.endTime.includes(query) ||
-        slot.status.toLowerCase().includes(query)
+        slot.status.toLowerCase().includes(query) ||
+        (slot.createdBy || "").toLowerCase().includes(query)
       );
     });
   }, [slots, filterDate, search]);
 
-  const availableCount = slots.filter((s) => s.status === "available").length;
-  const bookedCount = slots.filter((s) => s.status === "booked").length;
+  const stats = useMemo(() => {
+    const available = slots.filter((s) => s.status === "available").length;
+    const booked = slots.filter((s) => s.status === "booked").length;
+    const blocked = slots.filter((s) => s.status === "blocked").length;
+    return {
+      total: slots.length,
+      available,
+      booked,
+      blocked,
+    };
+  }, [slots]);
+
+  const statCards = [
+    {
+      label: "Total Slots",
+      value: stats.total,
+      sub: "All booking slots",
+      icon: CalendarDays,
+      iconClass:
+        "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400",
+    },
+    {
+      label: "Available",
+      value: stats.available,
+      sub: "Ready to book",
+      icon: CheckCircle2,
+      iconClass:
+        "bg-green-50 text-green-600 dark:bg-green-950/40 dark:text-green-400",
+    },
+    {
+      label: "Booked",
+      value: stats.booked,
+      sub: "Confirmed bookings",
+      icon: CalendarClock,
+      iconClass:
+        "bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400",
+    },
+    {
+      label: "Blocked",
+      value: stats.blocked,
+      sub: "Unavailable slots",
+      icon: Ban,
+      iconClass:
+        "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
+    },
+  ];
 
   return (
     <>
-      <Header title="Booking Slots" />
-      <div className="min-h-screen bg-muted/40 p-6 md:p-10">
-        <div className="max-w-5xl mx-auto space-y-6">
+      <Header
+        title="Booking Slots"
+        actionLabel="Add New Slot"
+        actionIcon={<Plus className="h-4 w-4" />}
+        onActionClick={() => router.push("/ui/admin/slots/slot-form")}
+      />
+      <div className="min-h-screen bg-slate-50 p-5 dark:bg-slate-950 md:p-8">
+        <div className="mx-auto max-w-6xl space-y-6">
           <div>
             <h1 className="text-2xl font-bold tracking-tight">
               Booking Slots
@@ -212,112 +245,58 @@ export default function BookingSlotsPage() {
             </p>
           </div>
 
-          {/* Add slot form */}
-          <Card className="shadow-sm">
-            <CardHeader className="pb-4">
-              <CardTitle className="text-lg">Add a new slot</CardTitle>
-              <CardDescription>
-                Choose a date, an hour range and the slot price.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handleCreateSlot} className="space-y-4">
-                {formError && (
-                  <div className="rounded-md bg-destructive/15 p-3 text-sm text-destructive">
-                    {formError}
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-                  <div className="space-y-2">
-                    <Label htmlFor="slot-date">Date</Label>
-                    <Input
-                      id="slot-date"
-                      type="date"
-                      value={date}
-                      onChange={(e) => setDate(e.target.value)}
-                      required
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="slot-start">Start time</Label>
-                    <Input
-                      id="slot-start"
-                      type="time"
-                      value={startTime}
-                      onChange={(e) => setStartTime(e.target.value)}
-                      required
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="slot-end">End time</Label>
-                    <Input
-                      id="slot-end"
-                      type="time"
-                      value={endTime}
-                      onChange={(e) => setEndTime(e.target.value)}
-                      required
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="slot-price">Price (₹)</Label>
-                    <Input
-                      id="slot-price"
-                      type="number"
-                      min={0}
-                      step={1}
-                      placeholder="750"
-                      value={price}
-                      onChange={(e) => setPrice(e.target.value)}
-                      required
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="slot-peak">Slot type</Label>
-                    <label
-                      htmlFor="slot-peak"
-                      className="flex h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm"
+          {/* Summary cards */}
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {statCards.map((stat) => (
+              <Card
+                key={stat.label}
+                className="shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+              >
+                <CardHeader className="pb-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <CardDescription className="text-xs font-medium uppercase tracking-wider">
+                      {stat.label}
+                    </CardDescription>
+                    <span
+                      className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${stat.iconClass}`}
                     >
-                      <input
-                        id="slot-peak"
-                        type="checkbox"
-                        checked={isPeak}
-                        onChange={(e) => setIsPeak(e.target.checked)}
-                        className="h-4 w-4 accent-emerald-600"
-                      />
-                      Peak hour
-                    </label>
+                      <stat.icon className="h-4 w-4" />
+                    </span>
                   </div>
-                </div>
+                  <CardTitle className="text-2xl font-bold tracking-tight">
+                    {stat.value}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="text-xs text-muted-foreground">
+                  {stat.sub}
+                </CardContent>
+              </Card>
+            ))}
+          </div>
 
-                <div className="flex justify-end">
-                  <Button type="submit" disabled={submitting}>
-                    {submitting ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Plus className="h-4 w-4" />
-                    )}
-                    {submitting ? "Adding..." : "Add Slot"}
-                  </Button>
-                </div>
-              </form>
-            </CardContent>
-          </Card>
+          {error && (
+            <div className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+              {error}
+            </div>
+          )}
 
           {/* Slot list */}
           <Card className="shadow-sm">
             <CardHeader className="pb-4">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <CardTitle className="text-lg">All Slots</CardTitle>
-                  <CardDescription>
-                    {filteredSlots.length} slot(s) shown · {availableCount}{" "}
-                    available · {bookedCount} booked
-                  </CardDescription>
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex items-center gap-2.5">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
+                    <CalendarClock className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <CardTitle className="text-base font-semibold">
+                      All Slots
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      {filteredSlots.length} slot(s) shown · {stats.available}{" "}
+                      available · {stats.booked} booked
+                    </CardDescription>
+                  </div>
                 </div>
 
                 <div className="flex flex-col gap-2 sm:flex-row">
@@ -325,45 +304,59 @@ export default function BookingSlotsPage() {
                     type="date"
                     value={filterDate}
                     onChange={(e) => setFilterDate(e.target.value)}
-                    className="w-full sm:w-44"
+                    className="h-9 w-full sm:w-40"
                     aria-label="Filter by date"
                   />
-                  <Input
-                    placeholder="Search slots..."
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    className="w-full sm:w-56"
-                  />
+                  <div className="relative w-full sm:w-56">
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      placeholder="Search slots..."
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      className="h-9 w-full pl-8"
+                    />
+                  </div>
                 </div>
               </div>
             </CardHeader>
 
             <CardContent>
-              {error && (
-                <div className="mb-4 rounded-md bg-destructive/15 p-3 text-sm text-destructive">
-                  {error}
-                </div>
-              )}
-
-              <div className="rounded-md border overflow-hidden">
+              <div className="overflow-x-auto rounded-xl border">
                 <Table>
                   <TableHeader>
-                    <TableRow className="bg-muted/50">
-                      <TableHead className="w-[80px]">ID</TableHead>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Time</TableHead>
-                      <TableHead>Price</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
+                    <TableRow className="bg-slate-50/80 hover:bg-slate-50/80 dark:bg-slate-900/60 dark:hover:bg-slate-900/60">
+                      <TableHead className="w-[70px] text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        ID
+                      </TableHead>
+                      <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        Date
+                      </TableHead>
+                      <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        Time
+                      </TableHead>
+                      <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        Price
+                      </TableHead>
+                      <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        Type
+                      </TableHead>
+                      <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        Created By
+                      </TableHead>
+                      <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        Status
+                      </TableHead>
+                      <TableHead className="text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        Actions
+                      </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {loading ? (
                       <TableRow>
                         <TableCell
-                          colSpan={7}
-                          className="h-32 text-center text-muted-foreground"
+                          colSpan={8}
+                          className="h-40 text-center text-muted-foreground"
                         >
                           <div className="flex items-center justify-center gap-2">
                             <Loader2 className="h-5 w-5 animate-spin" />
@@ -373,70 +366,122 @@ export default function BookingSlotsPage() {
                       </TableRow>
                     ) : filteredSlots.length > 0 ? (
                       filteredSlots.map((slot) => (
-                        <TableRow key={slot.id}>
+                        <TableRow
+                          key={slot.id}
+                          className="transition-colors hover:bg-slate-50/60 dark:hover:bg-slate-900/40"
+                        >
                           <TableCell className="font-mono text-xs font-medium text-muted-foreground">
                             {slot.id}
                           </TableCell>
-                          <TableCell className="font-medium text-foreground">
+                          <TableCell className="whitespace-nowrap font-medium text-foreground">
                             {formatDate(slot.date)}
                           </TableCell>
-                          <TableCell className="text-muted-foreground">
+                          <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
                             {formatTime(slot.startTime)} –{" "}
                             {formatTime(slot.endTime)}
                           </TableCell>
-                          <TableCell className="font-medium">
-                            ₹{slot.price.toLocaleString("en-IN")}
-                          </TableCell>
-                          <TableCell>
-                            <Badge
-                              variant={slot.isPeak ? "default" : "secondary"}
-                            >
-                              {slot.isPeak ? "Peak" : "Off-peak"}
-                            </Badge>
+                          <TableCell className="whitespace-nowrap font-semibold">
+                            {inr(slot.price)}
                           </TableCell>
                           <TableCell>
                             <Badge
                               variant="outline"
                               className={
-                                slot.status === "available"
-                                  ? "border-green-500/50 text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-950/30 capitalize"
-                                  : slot.status === "booked"
-                                    ? "border-blue-500/50 text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/30 capitalize"
-                                    : "border-muted-foreground/30 text-muted-foreground capitalize"
+                                slot.isPeak
+                                  ? "border-amber-500/50 bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400"
+                                  : "border-slate-300/70 text-slate-600 dark:border-slate-700 dark:text-slate-300"
                               }
+                            >
+                              {slot.isPeak ? "Peak" : "Off-peak"}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-emerald-50 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
+                                {(slot.createdBy || "A")
+                                  .charAt(0)
+                                  .toUpperCase()}
+                              </span>
+                              <span className="whitespace-nowrap text-sm text-muted-foreground">
+                                {slot.createdBy || "—"}
+                              </span>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              variant="outline"
+                              className={statusBadgeClass(slot.status)}
                             >
                               {slot.status}
                             </Badge>
                           </TableCell>
-                          <TableCell className="text-right space-x-2">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleStatusChange(slot)}
-                            >
-                              {slot.status === "booked"
-                                ? "Mark Available"
-                                : "Mark Booked"}
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="text-destructive hover:bg-destructive/10"
-                              onClick={() => handleDelete(slot.id)}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                              Delete
-                            </Button>
+                          <TableCell>
+                            <div className="flex items-center justify-end gap-1">
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                title="Edit slot"
+                                aria-label={`Edit slot ${slot.id}`}
+                                onClick={() =>
+                                  router.push(
+                                    `/ui/admin/slots/slot-form?id=${slot.id}`
+                                  )
+                                }
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                title={
+                                  slot.status === "booked"
+                                    ? "Mark available"
+                                    : "Mark booked"
+                                }
+                                aria-label={
+                                  slot.status === "booked"
+                                    ? "Mark slot available"
+                                    : "Mark slot booked"
+                                }
+                                onClick={() => handleStatusChange(slot)}
+                              >
+                                {slot.status === "booked" ? (
+                                  <CalendarX className="h-3.5 w-3.5" />
+                                ) : (
+                                  <CalendarCheck className="h-3.5 w-3.5" />
+                                )}
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                title="Delete slot"
+                                aria-label={`Delete slot ${slot.id}`}
+                                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                onClick={() => handleDelete(slot.id)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
                           </TableCell>
                         </TableRow>
                       ))
                     ) : (
                       <TableRow>
                         <TableCell
-                          colSpan={7}
-                          className="h-32 text-center text-muted-foreground"
+                          colSpan={8}
+                          className="h-48 text-center"
                         >
-                          No booking slots found. Add your first slot above.
+                          <div className="flex flex-col items-center justify-center gap-2">
+                            <span className="grid h-10 w-10 place-items-center rounded-full bg-muted text-muted-foreground">
+                              <CalendarDays className="h-5 w-5" />
+                            </span>
+                            <p className="text-sm font-medium">
+                              No booking slots found
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              Try adjusting your filters or add your first slot.
+                            </p>
+                          </div>
                         </TableCell>
                       </TableRow>
                     )}

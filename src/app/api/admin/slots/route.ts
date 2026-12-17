@@ -1,11 +1,16 @@
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import { getAuthUser } from "@/lib/auth";
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const user = await getAuthUser(request);
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const slots = await prisma.bookingSlot.findMany({
       orderBy: [{ date: "asc" }, { startTime: "asc" }],
     });
@@ -19,6 +24,7 @@ export async function GET() {
         price: slot.price,
         isPeak: slot.isPeak,
         status: slot.status,
+        createdBy: slot.createdBy,
         createdAt: slot.createdAt ? new Date(slot.createdAt).toISOString() : null,
       }))
     );
@@ -33,8 +39,12 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const user = await getAuthUser(request);
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const body = await request.json();
-    const { date, startTime, endTime, price, isPeak } = body;
+    const { date, startTime, endTime, price, isPeak, createdBy } = body;
 
     if (!date || !startTime || !endTime || price === undefined || price === null) {
       return NextResponse.json(
@@ -100,6 +110,10 @@ export async function POST(request: Request) {
         endTime,
         price: Math.round(numericPrice),
         isPeak: Boolean(isPeak),
+        createdBy:
+          typeof createdBy === "string" && createdBy.trim()
+            ? createdBy.trim()
+            : "Admin",
       },
     });
 
@@ -112,6 +126,7 @@ export async function POST(request: Request) {
         price: slot.price,
         isPeak: slot.isPeak,
         status: slot.status,
+        createdBy: slot.createdBy,
         createdAt: slot.createdAt ? new Date(slot.createdAt).toISOString() : null,
       },
       { status: 201 }

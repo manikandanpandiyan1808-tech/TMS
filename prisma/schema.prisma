@@ -29,6 +29,7 @@ model BookingSlot {
   price     Int
   isPeak    Boolean  @default(false)
   status    String   @default("available")
+  createdBy String   @default("Admin")
   createdAt DateTime @default(now())
 
   @@unique([date, startTime])
