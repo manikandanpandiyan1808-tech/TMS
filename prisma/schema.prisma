@@ -17,7 +17,6 @@ model User {
   email     String   @unique
   name      String
   password  String
-  role      String   @default("customer")
   createdAt DateTime @default(now())
 }
 
@@ -28,7 +27,7 @@ model BookingSlot {
   endTime   String
   price     Int
   isPeak    Boolean  @default(false)
-  status    String   @default("available")
+  status    String   @default("booked")
   createdBy String   @default("Admin")
   createdAt DateTime @default(now())
 

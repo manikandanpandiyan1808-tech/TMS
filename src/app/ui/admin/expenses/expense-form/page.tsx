@@ -147,8 +147,8 @@ function ExpenseForm() {
   return (
     <>
       <Header title={editId ? "Edit Expense" : "Add Expense"} />
-      <div className="min-h-screen bg-slate-50 p-5 dark:bg-slate-950 md:p-8">
-        <div className="mx-auto max-w-3xl space-y-4">
+      <div className="min-h-[calc(100svh-4rem)] bg-slate-50 p-4 dark:bg-slate-950 sm:p-5 md:p-8">
+        <div className="mx-auto max-w-3xl min-w-0 space-y-4">
           <Link
             href="/ui/admin/expenses"
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 transition hover:text-emerald-800 dark:text-emerald-400"
@@ -167,7 +167,7 @@ function ExpenseForm() {
                     <Receipt className="h-4 w-4" />
                   )}
                 </span>
-                <div>
+                <div className="min-w-0">
                   <CardTitle className="text-base font-semibold">
                     {editId ? "Edit expense" : "Create expense"}
                   </CardTitle>
@@ -267,12 +267,17 @@ function ExpenseForm() {
                     <Button
                       type="button"
                       variant="outline"
+                      className="w-full sm:w-auto"
                       onClick={() => router.push("/ui/admin/expenses")}
                     >
                       <ArrowLeft className="h-4 w-4" />
                       Cancel
                     </Button>
-                    <Button type="submit" disabled={submitting}>
+                    <Button
+                      type="submit"
+                      disabled={submitting}
+                      className="w-full sm:w-auto sm:min-w-[140px]"
+                    >
                       {submitting ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
                       ) : editId ? (
@@ -301,7 +306,7 @@ export default function ExpenseFormPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center gap-2 bg-slate-50 text-muted-foreground dark:bg-slate-950">
+        <div className="flex min-h-[calc(100svh-4rem)] items-center justify-center gap-2 bg-slate-50 text-muted-foreground dark:bg-slate-950">
           <Loader2 className="h-5 w-5 animate-spin" />
           Loading...
         </div>

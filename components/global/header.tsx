@@ -21,7 +21,7 @@ export interface HeaderProps extends React.HTMLAttributes<HTMLElement> {
 export default function Header({
     title,
     titleNode,
-    isAdmin = false,
+    isAdmin = true,
     className,
     contentClassName,
     children,
@@ -34,36 +34,36 @@ export default function Header({
     return (
         <header
             className={cn(
-                "flex h-16 shrink-0 items-center justify-between gap-2 border-b bg-background px-4",
+                "flex h-16 shrink-0 items-center justify-between gap-2 border-b bg-background px-3 sm:px-4",
                 className
             )}
             {...props}
         >
-            <div className={cn("flex w-full items-center justify-between gap-2", contentClassName)}>
-                <div className="flex shrink-0 items-center">
+            <div className={cn("flex min-w-0 w-full items-center justify-between gap-2", contentClassName)}>
+                <div className="flex min-w-0 items-center">
                     {isAdmin && (
                         <>
-                            <SidebarTrigger className="ml-1" />
+                            <SidebarTrigger className="ml-0 shrink-0 sm:ml-1" />
                             <Separator
                                 orientation="vertical"
-                                className="mr-3 h-5 data-[orientation=vertical]:h-5"
+                                className="mr-2 h-5 shrink-0 data-[orientation=vertical]:h-5 sm:mr-3"
                             />
                         </>
                     )}
 
                     {titleNode ? (
-                        <div className="flex items-center gap-1 text-xl font-semibold text-slate-800 dark:text-slate-100">
+                        <div className="flex min-w-0 items-center gap-1 truncate text-base font-semibold text-slate-800 sm:text-xl dark:text-slate-100">
                             {titleNode}
                         </div>
                     ) : title ? (
-                        <h1 className="flex items-center text-lg font-semibold animate-fade-in-down">
+                        <h1 className="flex min-w-0 items-center truncate text-base font-semibold animate-fade-in-down sm:text-lg">
                             {title}
                         </h1>
                     ) : null}
                 </div>
 
                 {/* Top Right Actions */}
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
                     {children}
 
                     {/* Top-right Button (renders only if an actionLabel is passed) */}
@@ -72,7 +72,8 @@ export default function Header({
                             variant={actionVariant}
                             size="sm"
                             onClick={onActionClick}
-                            className="flex items-center bg-(--primary-button) gap-1.5"             >
+                            className="flex items-center gap-1.5 whitespace-nowrap bg-(--primary-button) px-2.5 text-xs sm:px-3 sm:text-sm"
+                        >
                             {actionIcon}
                             {actionLabel}
                         </Button>

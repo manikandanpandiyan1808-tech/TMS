@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
+  Eye,
+  EyeOff,
   Loader2,
   Pencil,
   Plus,
@@ -40,6 +42,7 @@ function StaffForm() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
   const [loadingStaff, setLoadingStaff] = useState(Boolean(editId));
   const [submitting, setSubmitting] = useState(false);
@@ -137,7 +140,6 @@ function StaffForm() {
                 name: trimmedName,
                 email: trimmedEmail,
                 password,
-                role: "admin",
               }
         ),
       });
@@ -195,8 +197,8 @@ function StaffForm() {
   return (
     <>
       <Header title={editId ? "Edit Staff" : "Staff"} />
-      <div className="min-h-screen bg-slate-50 p-5 dark:bg-slate-950 md:p-8">
-        <div className="mx-auto max-w-3xl space-y-4">
+      <div className="min-h-[calc(100svh-4rem)] bg-slate-50 p-4 dark:bg-slate-950 sm:p-5 md:p-8">
+        <div className="mx-auto max-w-3xl min-w-0 space-y-4">
           <Link
             href="/ui/admin/staff"
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 transition hover:text-emerald-800 dark:text-emerald-400"
@@ -215,7 +217,7 @@ function StaffForm() {
                     <UserPlus className="h-4 w-4" />
                   )}
                 </span>
-                <div>
+                <div className="min-w-0">
                   <CardTitle className="text-base font-semibold">
                     {editId ? "Edit Staff" : "Create Staff"}
                   </CardTitle>
@@ -274,22 +276,40 @@ function StaffForm() {
                       <Label htmlFor="staff-password">
                         {editId ? "New Password (optional)" : "Password"}
                       </Label>
-                      <Input
-                        id="staff-password"
-                        name="new_password"
-                        type="password"
-                        autoComplete="new-password"
-                        placeholder={
-                          editId
-                            ? "Leave blank to keep current password"
-                            : "••••••••"
-                        }
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        className="h-9"
-                        required={!editId}
-                        minLength={editId ? undefined : 6}
-                      />
+                      <div className="relative">
+                        <Input
+                          id="staff-password"
+                          name="new_password"
+                          type={showPassword ? "text" : "password"}
+                          autoComplete="new-password"
+                          placeholder={
+                            editId
+                              ? "Leave blank to keep current password"
+                              : "••••••••"
+                          }
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          className="h-9 pr-9"
+                          required={!editId}
+                          minLength={editId ? undefined : 6}
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setShowPassword((visible) => !visible)
+                          }
+                          aria-label={
+                            showPassword ? "Hide password" : "Show password"
+                          }
+                          className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-muted-foreground transition hover:text-foreground"
+                        >
+                          {showPassword ? (
+                            <EyeOff size={16} />
+                          ) : (
+                            <Eye size={16} />
+                          )}
+                        </button>
+                      </div>
                       {editId && (
                         <p className="text-xs text-muted-foreground">
                           Enter a new password to update it, or leave blank to
@@ -303,6 +323,7 @@ function StaffForm() {
                     <Button
                       type="button"
                       variant="outline"
+                      className="w-full sm:w-auto"
                       onClick={() => router.push("/ui/admin/staff")}
                     >
                       <ArrowLeft className="h-4 w-4" />
@@ -341,7 +362,7 @@ export default function StaffFormPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center gap-2 bg-slate-50 text-muted-foreground dark:bg-slate-950">
+        <div className="flex min-h-[calc(100svh-4rem)] items-center justify-center gap-2 bg-slate-50 text-muted-foreground dark:bg-slate-950">
           <Loader2 className="h-5 w-5 animate-spin" />
           Loading...
         </div>

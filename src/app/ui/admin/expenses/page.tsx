@@ -246,7 +246,7 @@ export default function ExpensesPage() {
       icon: BarChart3,
       iconClass:
         "bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400",
-      valueClass: "text-slate-900 dark:text-white text-xl",
+      valueClass: "text-slate-900 dark:text-white text-base leading-snug sm:text-xl",
     },
   ];
 
@@ -258,8 +258,8 @@ export default function ExpensesPage() {
         actionIcon={<Plus className="h-4 w-4" />}
         onActionClick={() => router.push("/ui/admin/expenses/expense-form")}
       />
-      <div className="min-h-screen bg-slate-50 p-5 dark:bg-slate-950 md:p-8">
-        <div className="mx-auto max-w-6xl space-y-6">
+      <div className="min-h-[calc(100svh-4rem)] bg-slate-50 p-4 dark:bg-slate-950 sm:p-5 md:p-8">
+        <div className="mx-auto max-w-6xl min-w-0 space-y-6">
           <div>
             <h1 className="text-2xl font-bold tracking-tight">Expenses</h1>
             <p className="text-sm text-muted-foreground">
@@ -268,7 +268,7 @@ export default function ExpensesPage() {
           </div>
 
           {/* Summary cards */}
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             {kpis.map((kpi) => (
               <Card
                 key={kpi.label}
@@ -286,7 +286,7 @@ export default function ExpensesPage() {
                     </span>
                   </div>
                   <CardTitle
-                    className={`truncate text-2xl font-bold tracking-tight ${kpi.valueClass}`}
+                    className={`break-words text-2xl font-bold leading-tight tracking-tight ${kpi.valueClass}`}
                     title={kpi.value}
                   >
                     {kpi.value}
@@ -312,7 +312,7 @@ export default function ExpensesPage() {
                 <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400">
                   <BarChart3 className="h-4 w-4" />
                 </span>
-                <div>
+                <div className="min-w-0">
                   <CardTitle className="text-base font-semibold">
                     Category Breakdown
                   </CardTitle>
@@ -361,12 +361,12 @@ export default function ExpensesPage() {
           {/* Expense list */}
           <Card className="shadow-sm">
             <CardHeader className="pb-4">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div className="flex items-center gap-2.5">
+              <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+                <div className="flex min-w-0 items-center gap-2.5">
                   <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400">
                     <Wallet className="h-4 w-4" />
                   </span>
-                  <div>
+                  <div className="min-w-0">
                     <CardTitle className="text-base font-semibold">
                       All Expenses
                     </CardTitle>
@@ -377,11 +377,11 @@ export default function ExpensesPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 xl:flex xl:w-auto xl:flex-wrap xl:items-center">
                   <select
                     value={filterCategory}
                     onChange={(e) => setFilterCategory(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm shadow-xs outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:w-44"
+                    className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm shadow-xs outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 xl:w-44"
                     aria-label="Filter by category"
                   >
                     <option value="">All categories</option>
@@ -395,10 +395,10 @@ export default function ExpensesPage() {
                     type="month"
                     value={filterMonth}
                     onChange={(e) => setFilterMonth(e.target.value)}
-                    className="h-9 w-full sm:w-40"
+                    className="h-9 w-full xl:w-40"
                     aria-label="Filter by month"
                   />
-                  <div className="relative w-full sm:w-52">
+                  <div className="relative w-full sm:col-span-2 xl:col-span-1 xl:w-52">
                     <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
                       placeholder="Search expenses..."
@@ -412,7 +412,7 @@ export default function ExpensesPage() {
             </CardHeader>
 
             <CardContent>
-              <div className="overflow-x-auto rounded-xl border">
+              <div className="hidden overflow-x-auto rounded-xl border lg:block">
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-slate-50/80 hover:bg-slate-50/80 dark:bg-slate-900/60 dark:hover:bg-slate-900/60">
@@ -533,6 +533,99 @@ export default function ExpensesPage() {
                     )}
                   </TableBody>
                 </Table>
+              </div>
+
+              {/* Mobile / tablet expense cards */}
+              <div className="lg:hidden">
+                {loading ? (
+                  <div className="flex h-40 items-center justify-center gap-2 rounded-xl border text-sm text-muted-foreground">
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                    Loading expenses...
+                  </div>
+                ) : filteredExpenses.length === 0 ? (
+                  <div className="flex h-48 flex-col items-center justify-center gap-2 rounded-xl border px-4 text-center">
+                    <span className="grid h-10 w-10 place-items-center rounded-full bg-muted text-muted-foreground">
+                      <Wallet className="h-5 w-5" />
+                    </span>
+                    <p className="text-sm font-medium">No expenses found</p>
+                    <p className="text-xs text-muted-foreground">
+                      Try adjusting your filters or add your first expense.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {filteredExpenses.map((expense) => (
+                      <div
+                        key={expense.id}
+                        className="rounded-xl border bg-card p-4 shadow-xs"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="break-words text-sm font-semibold text-foreground">
+                              {expense.title}
+                            </p>
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                              {formatDate(expense.date)}
+                            </p>
+                          </div>
+                          <span className="shrink-0 text-sm font-bold text-rose-600 dark:text-rose-400">
+                            {inr(expense.amount)}
+                          </span>
+                        </div>
+
+                        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                          <Badge
+                            variant="outline"
+                            className={
+                              CATEGORY_STYLES[expense.category] ??
+                              "border-muted-foreground/30 text-muted-foreground"
+                            }
+                          >
+                            {expense.category}
+                          </Badge>
+                          <span className="ml-auto text-[11px] font-medium text-muted-foreground">
+                            #{expense.id}
+                          </span>
+                        </div>
+
+                        {expense.note && (
+                          <p className="mt-2.5 break-words rounded-lg bg-muted/50 px-2.5 py-2 text-xs text-muted-foreground">
+                            {expense.note}
+                          </p>
+                        )}
+
+                        <div className="mt-3 flex flex-wrap items-center justify-end gap-1.5 border-t pt-3">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            title="Edit expense"
+                            aria-label={`Edit expense ${expense.id}`}
+                            className="h-8 gap-1.5"
+                            onClick={() =>
+                              router.push(
+                                `/ui/admin/expenses/expense-form?id=${expense.id}`
+                              )
+                            }
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            Edit
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            title="Delete expense"
+                            aria-label={`Delete expense ${expense.id}`}
+                            className="h-8 gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            onClick={() => handleDelete(expense)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Delete
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>

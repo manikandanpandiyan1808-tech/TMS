@@ -2,6 +2,9 @@ import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth";
 
+import { getSlotStatusLabel, SLOT_STATUS_VALUES } from "@/lib/slot-status";
+
+const ALLOWED_STATUSES = SLOT_STATUS_VALUES;
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -44,7 +47,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     const body = await request.json();
-    const { date, startTime, endTime, price, isPeak, createdBy } = body;
+    const { date, startTime, endTime, price, isPeak, status, createdBy } = body;
 
     if (!date || !startTime || !endTime || price === undefined || price === null) {
       return NextResponse.json(
@@ -87,6 +90,21 @@ export async function POST(request: Request) {
       );
     }
 
+    if (
+      status !== undefined &&
+      (typeof status !== "string" ||
+        !ALLOWED_STATUSES.includes(status as (typeof ALLOWED_STATUSES)[number]))
+    ) {
+      return NextResponse.json(
+        {
+          error: `Status must be one of: ${ALLOWED_STATUSES.map(
+            (value) => getSlotStatusLabel(value)
+          ).join(", ")}.`,
+        },
+        { status: 400 }
+      );
+    }
+
     const existing = await prisma.bookingSlot.findUnique({
       where: {
         date_startTime: {
@@ -110,6 +128,7 @@ export async function POST(request: Request) {
         endTime,
         price: Math.round(numericPrice),
         isPeak: Boolean(isPeak),
+        status: typeof status === "string" ? status : "booked",
         createdBy:
           typeof createdBy === "string" && createdBy.trim()
             ? createdBy.trim()
@@ -131,8 +150,9 @@ export async function POST(request: Request) {
       },
       { status: 201 }
     );
-  } catch (error: any) {
-    if (error?.code === "P2002") {
+  } catch (error: unknown) {
+    const code = (error as { code?: string })?.code;
+    if (code === "P2002") {
       return NextResponse.json(
         { error: "A slot with this date and start time already exists." },
         { status: 409 }

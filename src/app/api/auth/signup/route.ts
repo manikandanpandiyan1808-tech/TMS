@@ -6,27 +6,16 @@ import { getAuthUser } from "@/lib/auth";
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    // 1. Destructure role along with other fields
-    const { name, email, password, role } = body;
+    const { name, email, password } = body;
 
-    // 2. Validate required fields
-    if (!name || !email || !password || !role) {
+    if (!name || !email || !password) {
       return NextResponse.json(
-        { error: "Name, email, password, and role are required." },
+        { error: "Name, email, and password are required." },
         { status: 400 }
       );
     }
 
-    // 3. Optional: Validate allowed roles
-    const validRoles = ["admin", "customer"]; // Or uppercase if your Prisma enum uses ["ADMIN", "CUSTOMER"]
-    if (!validRoles.includes(role.toLowerCase())) {
-      return NextResponse.json(
-        { error: "Invalid role specified." },
-        { status: 400 }
-      );
-    }
-
-    // 4. Check if user already exists BEFORE hashing (saves CPU cycles)
+    // Check if user already exists BEFORE hashing (saves CPU cycles)
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) {
       return NextResponse.json(
@@ -35,21 +24,23 @@ export async function POST(request: Request) {
       );
     }
 
-    // 5. Hash password
+    // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // 6. Save user with the role
+    // Save user without role or status fields
     const newUser = await prisma.user.create({
       data: {
         name,
         email,
         password: hashedPassword,
-        role: role.toUpperCase(), // Convert "customer" -> "CUSTOMER"
       },
     });
 
     return NextResponse.json(
-      { message: "User created successfully", user: { id: newUser.id, email: newUser.email, role: newUser.role } },
+      {
+        message: "User created successfully",
+        user: { id: newUser.id, name: newUser.name, email: newUser.email },
+      },
       { status: 201 }
     );
   } catch (error) {
@@ -72,23 +63,21 @@ export async function GET(request: Request) {
         id: true,
         name: true,
         email: true,
-        role: true,
-        // If you don't have createdAt, remove it or add it to your schema
-        createdAt: true, 
+        createdAt: true,
       },
       orderBy: {
         createdAt: "desc",
       },
     });
 
-    // Format the response to match your table's expected shape
+    // Format the response to match the table's expected shape
     const formattedStaff = users.map((u) => ({
       id: String(u.id),
       name: u.name ?? "Unnamed",
       email: u.email,
-      role: (u.role || "customer").toLowerCase(),
-      status: "active", // Default status unless you have a status column
-      createdAt: u.createdAt ? new Date(u.createdAt).toISOString().split("T")[0] : "N/A",
+      createdAt: u.createdAt
+        ? new Date(u.createdAt).toISOString().split("T")[0]
+        : "N/A",
     }));
 
     return NextResponse.json(formattedStaff, { status: 200 });
@@ -175,7 +164,6 @@ export async function PATCH(request: Request) {
         id: updatedUser.id,
         name: updatedUser.name,
         email: updatedUser.email,
-        role: updatedUser.role,
       },
     });
   } catch (error) {
@@ -201,11 +189,14 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ error: "Missing user ID" }, { status: 400 });
     }
 
-    // Convert id to Number if your Prisma User model uses `id Int @id`
-    const parsedId = isNaN(Number(id)) ? id : Number(id);
+    // User IDs are integers in the Prisma schema
+    const numericId = Number(id);
+    if (!Number.isInteger(numericId)) {
+      return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
+    }
 
     await prisma.user.delete({
-      where: { id: parsedId as any },
+      where: { id: numericId },
     });
 
     return NextResponse.json({ message: "Staff deleted successfully" });

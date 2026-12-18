@@ -21,6 +21,7 @@ export default function CreateAccountPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -42,7 +43,6 @@ export default function CreateAccountPage() {
           name: name.trim(),
           email: email.trim(),
           password,
-          role: "customer",
         }),
       });
       const data = await response.json();
@@ -63,7 +63,7 @@ export default function CreateAccountPage() {
   }
 
   return (
-    <div className="grid min-h-screen bg-slate-50 lg:grid-cols-2 dark:bg-slate-950">
+    <div className="grid min-h-svh bg-slate-50 lg:grid-cols-2 dark:bg-slate-950">
       <main className="flex items-center justify-center px-5 py-10 sm:px-10">
         <div className="w-full max-w-sm">
           <div className="mb-6 flex items-center gap-3">
@@ -115,7 +115,7 @@ export default function CreateAccountPage() {
                   autoComplete="name"
                   value={name}
                   onChange={(event) => setName(event.target.value)}
-                  placeholder="Your name"
+                  placeholder="Enter your full name"
                   required
                   className="h-11 border-slate-200 dark:border-slate-700"
                 />
@@ -135,7 +135,7 @@ export default function CreateAccountPage() {
                   autoComplete="email"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
-                  placeholder="you@example.com"
+                  placeholder="Enter your email"
                   required
                   className="h-11 border-slate-200 dark:border-slate-700"
                 />
@@ -157,7 +157,8 @@ export default function CreateAccountPage() {
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
                     minLength={8}
-                    placeholder="At least 8 characters"
+                    placeholder="Enter your password"
+                    aria-describedby="password-hint"
                     required
                     className="h-11 border-slate-200 pr-11 dark:border-slate-700"
                   />
@@ -170,6 +171,9 @@ export default function CreateAccountPage() {
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
+                <p id="password-hint" className="text-xs text-slate-500">
+                  Must be at least 8 characters
+                </p>
               </div>
 
               <div className="space-y-2">
@@ -179,18 +183,38 @@ export default function CreateAccountPage() {
                 >
                   Confirm password
                 </Label>
-                <Input
-                  id="confirmPassword"
-                  name="confirmPassword"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={(event) => setConfirmPassword(event.target.value)}
-                  minLength={8}
-                  placeholder="Re-enter your password"
-                  required
-                  className="h-11 border-slate-200 dark:border-slate-700"
-                />
+                <div className="relative">
+                  <Input
+                    id="confirmPassword"
+                    name="confirmPassword"
+                    type={showConfirmPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    minLength={8}
+                    placeholder="Re-enter your password"
+                    required
+                    className="h-11 border-slate-200 pr-11 dark:border-slate-700"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setShowConfirmPassword((visible) => !visible)
+                    }
+                    aria-label={
+                      showConfirmPassword
+                        ? "Hide confirm password"
+                        : "Show confirm password"
+                    }
+                    className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-slate-500 transition hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                  >
+                    {showConfirmPassword ? (
+                      <EyeOff size={18} />
+                    ) : (
+                      <Eye size={18} />
+                    )}
+                  </button>
+                </div>
               </div>
 
               <Button

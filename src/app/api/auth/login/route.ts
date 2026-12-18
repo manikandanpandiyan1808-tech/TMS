@@ -27,7 +27,6 @@ export async function POST(request: Request) {
         userId: user.id,
         name: user.name,
         email: user.email,
-        role: user.role,
       });
 
       const response = NextResponse.json({
@@ -35,7 +34,6 @@ export async function POST(request: Request) {
         userId: user.id,
         name: user.name,
         email: user.email,
-        role: user.role,
         token,
         expiresAt,
       });

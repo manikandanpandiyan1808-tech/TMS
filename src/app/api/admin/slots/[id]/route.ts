@@ -2,7 +2,9 @@ import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth";
 
-const ALLOWED_STATUSES = ["available", "booked", "blocked"];
+import { getSlotStatusLabel, SLOT_STATUS_VALUES } from "@/lib/slot-status";
+
+const ALLOWED_STATUSES = SLOT_STATUS_VALUES;
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -35,9 +37,16 @@ export async function PATCH(
     } = {};
 
     if (status !== undefined) {
-      if (typeof status !== "string" || !ALLOWED_STATUSES.includes(status)) {
+      if (
+        typeof status !== "string" ||
+        !ALLOWED_STATUSES.includes(status as (typeof ALLOWED_STATUSES)[number])
+      ) {
         return NextResponse.json(
-          { error: "Status must be one of: available, booked, blocked." },
+          {
+            error: `Status must be one of: ${ALLOWED_STATUSES.map(
+              (value) => getSlotStatusLabel(value)
+            ).join(", ")}.`,
+          },
           { status: 400 }
         );
       }
@@ -119,11 +128,12 @@ export async function PATCH(
       createdBy: slot.createdBy,
       createdAt: slot.createdAt ? new Date(slot.createdAt).toISOString() : null,
     });
-  } catch (error: any) {
-    if (error?.code === "P2025") {
+  } catch (error: unknown) {
+    const code = (error as { code?: string })?.code;
+    if (code === "P2025") {
       return NextResponse.json({ error: "Slot not found" }, { status: 404 });
     }
-    if (error?.code === "P2002") {
+    if (code === "P2002") {
       return NextResponse.json(
         { error: "A slot with this date and start time already exists." },
         { status: 409 }
@@ -156,8 +166,9 @@ export async function DELETE(
     await prisma.bookingSlot.delete({ where: { id: numericId } });
 
     return NextResponse.json({ message: "Slot deleted successfully" });
-  } catch (error: any) {
-    if (error?.code === "P2025") {
+  } catch (error: unknown) {
+    const code = (error as { code?: string })?.code;
+    if (code === "P2025") {
       return NextResponse.json({ error: "Slot not found" }, { status: 404 });
     }
     console.error("DELETE_SLOT_ERROR:", error);

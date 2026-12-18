@@ -3,14 +3,12 @@
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import {
-  CheckCircle2,
+  CalendarDays,
   Loader2,
   Pencil,
   Plus,
   Search,
-  ShieldCheck,
   Trash2,
-  User,
   Users,
 } from "lucide-react";
 import {
@@ -28,7 +26,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import Header from "@/components/global/header";
@@ -37,8 +34,6 @@ export interface StaffMember {
   id: string;
   name: string;
   email: string;
-  role?: string;
-  status: "active" | "inactive";
   createdAt: string;
 }
 
@@ -60,11 +55,6 @@ const getInitials = (name: string) =>
     .slice(0, 2)
     .map((part) => part.charAt(0).toUpperCase())
     .join("") || "?";
-
-const roleBadgeClass = (role?: string) =>
-  role?.toLowerCase() === "admin"
-    ? "border-emerald-500/50 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400"
-    : "border-sky-500/50 bg-sky-50 text-sky-700 dark:bg-sky-950/30 dark:text-sky-400";
 
 export default function StaffListPage() {
   const [search, setSearch] = useState("");
@@ -114,20 +104,20 @@ export default function StaffListPage() {
     return staffList.filter(
       (staff) =>
         staff.name.toLowerCase().includes(query) ||
-        staff.email.toLowerCase().includes(query) ||
-        (staff.role || "").toLowerCase().includes(query)
+        staff.email.toLowerCase().includes(query)
     );
   }, [staffList, search]);
 
   const stats = useMemo(() => {
-    const admins = staffList.filter(
-      (s) => s.role?.toLowerCase() === "admin"
+    const now = new Date();
+    const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(
+      2,
+      "0"
+    )}`;
+    const addedThisMonth = staffList.filter((s) =>
+      s.createdAt.startsWith(monthKey)
     ).length;
-    const customers = staffList.filter(
-      (s) => s.role?.toLowerCase() === "customer"
-    ).length;
-    const active = staffList.filter((s) => s.status === "active").length;
-    return { total: staffList.length, admins, customers, active };
+    return { total: staffList.length, addedThisMonth };
   }, [staffList]);
 
   const statCards = [
@@ -140,28 +130,12 @@ export default function StaffListPage() {
         "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400",
     },
     {
-      label: "Staff / Admins",
-      value: stats.admins,
-      sub: "Admin access accounts",
-      icon: ShieldCheck,
-      iconClass:
-        "bg-violet-50 text-violet-600 dark:bg-violet-950/40 dark:text-violet-400",
-    },
-    {
-      label: "Customers",
-      value: stats.customers,
-      sub: "Customer accounts",
-      icon: User,
+      label: "Added This Month",
+      value: stats.addedThisMonth,
+      sub: "New accounts this month",
+      icon: CalendarDays,
       iconClass:
         "bg-sky-50 text-sky-600 dark:bg-sky-950/40 dark:text-sky-400",
-    },
-    {
-      label: "Active",
-      value: stats.active,
-      sub: "Currently active accounts",
-      icon: CheckCircle2,
-      iconClass:
-        "bg-green-50 text-green-600 dark:bg-green-950/40 dark:text-green-400",
     },
   ];
 
@@ -194,8 +168,8 @@ export default function StaffListPage() {
         actionIcon={<Plus className="h-4 w-4" />}
         onActionClick={() => router.push("/ui/admin/staff/staff-form")}
       />
-      <div className="min-h-screen bg-slate-50 p-5 dark:bg-slate-950 md:p-8">
-        <div className="mx-auto max-w-6xl space-y-6">
+      <div className="min-h-[calc(100svh-4rem)] bg-slate-50 p-4 dark:bg-slate-950 sm:p-5 md:p-8">
+        <div className="mx-auto max-w-6xl min-w-0 space-y-6">
           <div>
             <h1 className="text-2xl font-bold tracking-tight">
               Staff Management
@@ -206,7 +180,7 @@ export default function StaffListPage() {
           </div>
 
           {/* Summary cards */}
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
             {statCards.map((stat) => (
               <Card
                 key={stat.label}
@@ -223,7 +197,7 @@ export default function StaffListPage() {
                       <stat.icon className="h-5 w-5" />
                     </span>
                   </div>
-                  <CardTitle className="text-2xl font-bold tracking-tight">
+                  <CardTitle className="text-2xl font-bold leading-tight tracking-tight">
                     {stat.value}
                   </CardTitle>
                 </CardHeader>
@@ -243,12 +217,12 @@ export default function StaffListPage() {
           {/* Card & Table */}
           <Card className="shadow-sm">
             <CardHeader className="pb-4">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-center gap-2.5">
+              <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+                <div className="flex min-w-0 items-center gap-2.5">
                   <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
                     <Users className="h-4 w-4" />
                   </span>
-                  <div>
+                  <div className="min-w-0">
                     <CardTitle className="text-base font-semibold">
                       Staff Members
                     </CardTitle>
@@ -258,7 +232,7 @@ export default function StaffListPage() {
                   </div>
                 </div>
 
-                <div className="relative w-full sm:w-64">
+                <div className="relative w-full xl:w-64">
                   <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     placeholder="Search by name or email..."
@@ -271,7 +245,7 @@ export default function StaffListPage() {
             </CardHeader>
 
             <CardContent>
-              <div className="overflow-x-auto rounded-xl border">
+              <div className="hidden overflow-x-auto rounded-xl border lg:block">
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-slate-50/80 hover:bg-slate-50/80 dark:bg-slate-900/60 dark:hover:bg-slate-900/60">
@@ -285,12 +259,6 @@ export default function StaffListPage() {
                         Email
                       </TableHead>
                       <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                        Role
-                      </TableHead>
-                      <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                        Status
-                      </TableHead>
-                      <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         Created Date
                       </TableHead>
                       <TableHead className="text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -302,7 +270,7 @@ export default function StaffListPage() {
                     {loading ? (
                       <TableRow>
                         <TableCell
-                          colSpan={7}
+                          colSpan={5}
                           className="h-40 text-center text-muted-foreground"
                         >
                           <div className="flex items-center justify-center gap-2">
@@ -332,28 +300,6 @@ export default function StaffListPage() {
                           </TableCell>
                           <TableCell className="text-muted-foreground">
                             {staff.email}
-                          </TableCell>
-                          <TableCell>
-                            <Badge
-                              variant="outline"
-                              className={`capitalize ${roleBadgeClass(
-                                staff.role
-                              )}`}
-                            >
-                              {staff.role || "customer"}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>
-                            <Badge
-                              variant="outline"
-                              className={
-                                staff.status === "active"
-                                  ? "border-green-500/50 bg-green-50 text-green-700 dark:bg-green-950/30 dark:text-green-400 capitalize"
-                                  : "border-muted-foreground/30 text-muted-foreground capitalize"
-                              }
-                            >
-                              {staff.status}
-                            </Badge>
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
                             {formatDate(staff.createdAt)}
@@ -389,7 +335,7 @@ export default function StaffListPage() {
                       ))
                     ) : (
                       <TableRow>
-                        <TableCell colSpan={7} className="h-48 text-center">
+                        <TableCell colSpan={5} className="h-48 text-center">
                           <div className="flex flex-col items-center justify-center gap-2">
                             <span className="grid h-10 w-10 place-items-center rounded-full bg-muted text-muted-foreground">
                               <Users className="h-5 w-5" />
@@ -407,6 +353,87 @@ export default function StaffListPage() {
                     )}
                   </TableBody>
                 </Table>
+              </div>
+
+              {/* Mobile / tablet staff cards */}
+              <div className="lg:hidden">
+                {loading ? (
+                  <div className="flex h-40 items-center justify-center gap-2 rounded-xl border text-sm text-muted-foreground">
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                    Loading staff members...
+                  </div>
+                ) : filteredStaff.length === 0 ? (
+                  <div className="flex h-48 flex-col items-center justify-center gap-2 rounded-xl border px-4 text-center">
+                    <span className="grid h-10 w-10 place-items-center rounded-full bg-muted text-muted-foreground">
+                      <Users className="h-5 w-5" />
+                    </span>
+                    <p className="text-sm font-medium">
+                      No staff members found
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Try adjusting your search or add a new staff member.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {filteredStaff.map((staff) => (
+                      <div
+                        key={staff.id}
+                        className="rounded-xl border bg-card p-4 shadow-xs"
+                      >
+                        <div className="flex items-start gap-3">
+                          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-emerald-50 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
+                            {getInitials(staff.name)}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-semibold text-foreground">
+                              {staff.name}
+                            </p>
+                            <p className="break-all text-xs text-muted-foreground">
+                              {staff.email}
+                            </p>
+                          </div>
+                          <span className="shrink-0 text-[11px] font-medium text-muted-foreground">
+                            #{staff.id}
+                          </span>
+                        </div>
+
+                        <p className="mt-3 text-[11px] font-medium text-muted-foreground">
+                          Joined {formatDate(staff.createdAt)}
+                        </p>
+
+                        <div className="mt-2 flex flex-wrap items-center justify-end gap-1.5 border-t pt-3">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            title="Edit staff member"
+                            aria-label={`Edit staff member ${staff.id}`}
+                            className="h-8 gap-1.5"
+                            onClick={() =>
+                              router.push(
+                                `/ui/admin/staff/staff-form?id=${staff.id}`
+                              )
+                            }
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            Edit
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            title="Delete staff member"
+                            aria-label={`Delete staff member ${staff.id}`}
+                            className="h-8 gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            onClick={() => handleDelete(staff.id)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Delete
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>

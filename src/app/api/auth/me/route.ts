@@ -11,7 +11,7 @@ export async function GET(request: Request) {
 
     const user = await prisma.user.findUnique({
       where: { id: auth.userId },
-      select: { id: true, name: true, email: true, role: true },
+      select: { id: true, name: true, email: true },
     });
 
     if (!user) {
@@ -23,7 +23,6 @@ export async function GET(request: Request) {
         id: user.id,
         name: user.name,
         email: user.email,
-        role: user.role,
       },
       expiresAt: auth.exp ? new Date(auth.exp * 1000).toISOString() : null,
     });

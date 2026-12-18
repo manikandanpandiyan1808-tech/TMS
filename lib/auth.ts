@@ -7,7 +7,6 @@ export interface AuthTokenPayload {
   userId: number;
   name: string;
   email: string;
-  role: string;
 }
 
 function getSecretKey(): Uint8Array {
@@ -34,7 +33,6 @@ export async function signAuthToken(
     userId: payload.userId,
     name: payload.name,
     email: payload.email,
-    role: payload.role,
   })
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
     .setIssuedAt(now)
@@ -60,8 +58,7 @@ export async function verifyAuthToken(
     const userId = Number(payload.userId);
     if (
       !Number.isInteger(userId) ||
-      typeof payload.email !== "string" ||
-      typeof payload.role !== "string"
+      typeof payload.email !== "string"
     ) {
       return null;
     }
@@ -70,7 +67,6 @@ export async function verifyAuthToken(
       userId,
       name: typeof payload.name === "string" ? payload.name : payload.email,
       email: payload.email,
-      role: payload.role,
       exp: typeof payload.exp === "number" ? payload.exp : undefined,
     };
   } catch {

@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import Header from "@/components/global/header";
+import { SLOT_STATUS_OPTIONS } from "@/lib/slot-status";
 
 interface BookingSlot {
   id: string;
@@ -46,7 +47,7 @@ function SlotForm() {
   const [endTime, setEndTime] = useState("07:00");
   const [price, setPrice] = useState("750");
   const [isPeak, setIsPeak] = useState(false);
-  const [status, setStatus] = useState("available");
+  const [status, setStatus] = useState("booked");
   const [createdBy, setCreatedBy] = useState("Admin");
 
   const [loading, setLoading] = useState(Boolean(editId));
@@ -135,7 +136,8 @@ function SlotForm() {
             endTime,
             price: Number(price),
             isPeak,
-            ...(editId ? { status } : { createdBy: createdBy.trim() || "Admin" }),
+            status,
+            ...(editId ? {} : { createdBy: createdBy.trim() || "Admin" }),
           }),
         }
       );
@@ -159,8 +161,8 @@ function SlotForm() {
   return (
     <>
       <Header title={editId ? "Edit Slot" : "Add Slot"} />
-      <div className="min-h-screen bg-slate-50 p-5 dark:bg-slate-950 md:p-8">
-        <div className="mx-auto max-w-3xl space-y-4">
+      <div className="min-h-[calc(100svh-4rem)] bg-slate-50 p-4 dark:bg-slate-950 sm:p-5 md:p-8">
+        <div className="mx-auto max-w-3xl min-w-0 space-y-4">
           <Link
             href="/ui/admin/slots"
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 transition hover:text-emerald-800 dark:text-emerald-400"
@@ -186,7 +188,7 @@ function SlotForm() {
                   <CardDescription className="text-xs">
                     {editId
                       ? "Update the slot details and save your changes."
-                      : "Enter the date, time, price and type of the slot."}
+                      : "Enter the date, time, price, type and status of the slot."}
                   </CardDescription>
                 </div>
               </div>
@@ -258,21 +260,21 @@ function SlotForm() {
                       />
                     </div>
 
-                    {editId && (
-                      <div className="space-y-2">
-                        <Label htmlFor="slot-status">Status</Label>
-                        <select
-                          id="slot-status"
-                          value={status}
-                          onChange={(e) => setStatus(e.target.value)}
-                          className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm shadow-xs outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                        >
-                          <option value="available">Available</option>
-                          <option value="booked">Booked</option>
-                          <option value="blocked">Blocked</option>
-                        </select>
-                      </div>
-                    )}
+                    <div className="space-y-2">
+                      <Label htmlFor="slot-status">Status</Label>
+                      <select
+                        id="slot-status"
+                        value={status}
+                        onChange={(e) => setStatus(e.target.value)}
+                        className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm shadow-xs outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                      >
+                        {SLOT_STATUS_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
 
                     <div className="space-y-2">
                       <Label htmlFor="slot-created-by">Created By</Label>
@@ -310,12 +312,17 @@ function SlotForm() {
                     <Button
                       type="button"
                       variant="outline"
+                      className="w-full sm:w-auto"
                       onClick={() => router.push("/ui/admin/slots")}
                     >
                       <ArrowLeft className="h-4 w-4" />
                       Cancel
                     </Button>
-                    <Button type="submit" disabled={submitting}>
+                    <Button
+                      type="submit"
+                      disabled={submitting}
+                      className="w-full sm:w-auto sm:min-w-[140px]"
+                    >
                       {submitting ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
                       ) : editId ? (
@@ -344,7 +351,7 @@ export default function SlotFormPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center gap-2 bg-slate-50 text-muted-foreground dark:bg-slate-950">
+        <div className="flex min-h-[calc(100svh-4rem)] items-center justify-center gap-2 bg-slate-50 text-muted-foreground dark:bg-slate-950">
           <Loader2 className="h-5 w-5 animate-spin" />
           Loading...
         </div>

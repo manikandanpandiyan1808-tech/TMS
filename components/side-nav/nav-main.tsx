@@ -8,6 +8,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@/components/ui/sidebar"
 
 export function NavMain({
@@ -25,17 +26,29 @@ export function NavMain({
   }[]
 }) {
   const pathname = usePathname()
+  const { isMobile, setOpenMobile } = useSidebar()
 
   return (
     <SidebarGroup className="group-data-[collapsible=icon]:px-0">
       <SidebarMenu>
         {items.map((item) => {
+          // The dashboard lives at the admin root, so it must only match
+          // exactly — otherwise every nested module keeps it active too.
+          const isActive =
+            item.url === "/ui/admin"
+              ? pathname === item.url || pathname === `${item.url}/`
+              : pathname === item.url || pathname.startsWith(`${item.url}/`)
+
           return (
             <SidebarMenuItem key={item.title} className="group-data-[collapsible=icon]:mx-auto">
               <SidebarMenuButton
                 render={<Link href={item.url} />}
                 tooltip={item.title}
-                isActive={pathname === item.url || pathname.startsWith(`${item.url}/`)}
+                isActive={isActive}
+                onClick={() => {
+                  if (isMobile) setOpenMobile(false)
+                }}
+                className="h-10 md:h-8"
               >
                 {item.icon && <item.icon />}
                 <span>{item.title}</span>

@@ -83,7 +83,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   return (
     <Sidebar collapsible="icon" {...props}>
-      <SidebarHeader className="h-16 justify-center border-b border-slate-200 px-3 group-data-[collapsible=icon]:px-0">
+      <SidebarHeader className="h-16 justify-center border-b border-slate-200 px-3 pr-12 group-data-[collapsible=icon]:px-0 md:pr-3">
         <div className="flex min-w-0 items-center gap-2.5 group-data-[collapsible=icon]:justify-center">
           <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
             <img src="/images/logo.png" alt="Game On logo" className="rounded-md" />

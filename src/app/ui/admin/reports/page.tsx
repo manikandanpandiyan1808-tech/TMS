@@ -36,12 +36,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import Header from "@/components/global/header";
+import {
+  isRevenueSlotStatus,
+  slotStatusBadgeClass,
+} from "@/lib/slot-status";
 
 interface User {
   id: string;
   name: string;
   email: string;
-  role: "admin" | "customer" | string;
   createdAt: string;
 }
 
@@ -68,9 +71,9 @@ interface PeriodSummary {
   key: string;
   label: string;
   total: number;
-  available: number;
   booked: number;
-  blocked: number;
+  paymentReceived: number;
+  cancelled: number;
   peak: number;
   revenue: number;
   expenses: number;
@@ -155,9 +158,9 @@ const emptySummary = (key: string, label: string): PeriodSummary => ({
   key,
   label,
   total: 0,
-  available: 0,
   booked: 0,
-  blocked: 0,
+  paymentReceived: 0,
+  cancelled: 0,
   peak: 0,
   revenue: 0,
   expenses: 0,
@@ -297,19 +300,17 @@ export default function ReportsPage() {
   );
 
   const stats = useMemo(() => {
-    const admins = users.filter((u) => u.role.toLowerCase() === "admin").length;
-    const customers = users.filter(
-      (u) => u.role.toLowerCase() === "customer"
-    ).length;
-
-    const available = filteredSlots.filter(
-      (s) => s.status === "available"
-    ).length;
     const booked = filteredSlots.filter((s) => s.status === "booked").length;
-    const blocked = filteredSlots.filter((s) => s.status === "blocked").length;
+    const paymentReceived = filteredSlots.filter(
+      (s) => s.status === "payment_received"
+    ).length;
+    const cancelled = filteredSlots.filter(
+      (s) => s.status === "cancelled"
+    ).length;
+    const activeBookings = booked + paymentReceived;
 
     const bookedRevenue = filteredSlots
-      .filter((s) => s.status === "booked")
+      .filter((s) => isRevenueSlotStatus(s.status))
       .reduce((sum, s) => sum + s.price, 0);
     const potentialRevenue = filteredSlots.reduce((sum, s) => sum + s.price, 0);
 
@@ -341,12 +342,11 @@ export default function ReportsPage() {
 
     return {
       totalUsers: users.length,
-      admins,
-      customers,
       totalSlots: filteredSlots.length,
-      available,
       booked,
-      blocked,
+      paymentReceived,
+      cancelled,
+      activeBookings,
       bookedRevenue,
       potentialRevenue,
       totalExpenses,
@@ -369,11 +369,10 @@ export default function ReportsPage() {
         dailyMap.set(slot.date, current);
       }
       current.total += 1;
-      if (slot.status === "available") current.available += 1;
-      else if (slot.status === "booked") {
-        current.booked += 1;
-        current.revenue += slot.price;
-      } else if (slot.status === "blocked") current.blocked += 1;
+      if (slot.status === "booked") current.booked += 1;
+      else if (slot.status === "payment_received") current.paymentReceived += 1;
+      else if (slot.status === "cancelled") current.cancelled += 1;
+      if (isRevenueSlotStatus(slot.status)) current.revenue += slot.price;
       if (slot.isPeak) current.peak += 1;
     }
 
@@ -409,9 +408,9 @@ export default function ReportsPage() {
       }
 
       target.total += day.total;
-      target.available += day.available;
       target.booked += day.booked;
-      target.blocked += day.blocked;
+      target.paymentReceived += day.paymentReceived;
+      target.cancelled += day.cancelled;
       target.peak += day.peak;
       target.revenue += day.revenue;
       target.expenses += day.expenses;
@@ -427,10 +426,19 @@ export default function ReportsPage() {
       (acc, row) => ({
         total: acc.total + row.total,
         booked: acc.booked + row.booked,
+        paymentReceived: acc.paymentReceived + row.paymentReceived,
+        cancelled: acc.cancelled + row.cancelled,
         revenue: acc.revenue + row.revenue,
         expenses: acc.expenses + row.expenses,
       }),
-      { total: 0, booked: 0, revenue: 0, expenses: 0 }
+      {
+        total: 0,
+        booked: 0,
+        paymentReceived: 0,
+        cancelled: 0,
+        revenue: 0,
+        expenses: 0,
+      }
     );
   }, [periodSummaries]);
 
@@ -442,7 +450,7 @@ export default function ReportsPage() {
 
   const occupancyRate =
     stats.totalSlots > 0
-      ? Math.round((stats.booked / stats.totalSlots) * 100)
+      ? Math.round((stats.activeBookings / stats.totalSlots) * 100)
       : 0;
 
   const rangeLabel = hasDateFilter
@@ -462,7 +470,7 @@ export default function ReportsPage() {
     {
       label: "Total Users",
       value: String(stats.totalUsers),
-      sub: `${stats.admins} admin(s) · ${stats.customers} customer(s)`,
+      sub: "All registered accounts",
       icon: Users,
       iconClass:
         "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400",
@@ -480,14 +488,14 @@ export default function ReportsPage() {
     {
       label: "Occupancy",
       value: `${occupancyRate}%`,
-      sub: `${stats.booked} booked · ${stats.available} available · ${stats.blocked} blocked`,
+      sub: `${stats.booked} booked · ${stats.paymentReceived} payment received · ${stats.cancelled} cancelled`,
       icon: Activity,
       iconClass:
         "bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400",
       valueClass: "text-slate-900 dark:text-white",
     },
     {
-      label: "Booked Revenue",
+      label: "Booking Revenue",
       value: inr(stats.bookedRevenue),
       sub: `${inr(stats.potentialRevenue)} total slot value`,
       icon: IndianRupee,
@@ -507,7 +515,7 @@ export default function ReportsPage() {
     {
       label: "Net Income",
       value: inr(stats.netIncome),
-      sub: "Booked revenue − total expenses",
+      sub: "Booking revenue − total expenses",
       icon: stats.netIncome >= 0 ? TrendingUp : TrendingDown,
       iconClass:
         stats.netIncome >= 0
@@ -525,24 +533,23 @@ export default function ReportsPage() {
   const statusBreakdown = (
     [
       {
-        label: "Available",
-        value: stats.available,
-        tileClass:
-          "border-green-500/20 bg-green-50/80 dark:bg-green-950/25",
-        valueClass: "text-green-700 dark:text-green-400",
-      },
-      {
         label: "Booked",
         value: stats.booked,
         tileClass: "border-blue-500/20 bg-blue-50/80 dark:bg-blue-950/25",
         valueClass: "text-blue-700 dark:text-blue-400",
       },
       {
-        label: "Blocked",
-        value: stats.blocked,
+        label: "Payment Received",
+        value: stats.paymentReceived,
         tileClass:
-          "border-slate-200/80 bg-slate-50 dark:border-slate-800 dark:bg-slate-900",
-        valueClass: "text-slate-700 dark:text-slate-300",
+          "border-emerald-500/20 bg-emerald-50/80 dark:bg-emerald-950/25",
+        valueClass: "text-emerald-700 dark:text-emerald-400",
+      },
+      {
+        label: "Cancelled",
+        value: stats.cancelled,
+        tileClass: "border-rose-500/20 bg-rose-50/80 dark:bg-rose-950/25",
+        valueClass: "text-rose-700 dark:text-rose-400",
       },
     ] as const
   ).map((row) => ({
@@ -568,8 +575,8 @@ export default function ReportsPage() {
           Refresh
         </Button>
       </Header>
-      <div className="min-h-screen bg-slate-50 p-5 dark:bg-slate-950 md:p-8">
-        <div className="mx-auto max-w-6xl space-y-6">
+      <div className="min-h-[calc(100svh-4rem)] bg-slate-50 p-4 dark:bg-slate-950 sm:p-5 md:p-8">
+        <div className="mx-auto max-w-6xl min-w-0 space-y-6">
           <div>
             <h1 className="text-2xl font-bold tracking-tight">Reports</h1>
             <p className="text-sm text-muted-foreground">
@@ -579,8 +586,8 @@ export default function ReportsPage() {
 
           {/* Report period & custom date range */}
           <Card className="shadow-sm">
-            <CardContent className="space-y-4 px-5 py-4">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <CardContent className="space-y-4 px-4 py-4 sm:px-5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
                     <CalendarRange className="h-4 w-4" />
@@ -594,7 +601,7 @@ export default function ReportsPage() {
                     </p>
                   </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-emerald-500/20 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400">
                     <CalendarDays className="h-3 w-3 shrink-0" />
                     {rangeLabel}
@@ -615,12 +622,12 @@ export default function ReportsPage() {
               </div>
 
               <div className="flex flex-col gap-4 border-t pt-4 2xl:flex-row 2xl:items-end 2xl:justify-between">
-                <div className="flex flex-wrap items-end gap-3 2xl:shrink-0">
-                  <div className="space-y-1.5">
+                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end 2xl:shrink-0">
+                  <div className="w-full space-y-1.5 sm:w-auto">
                     <Label className="text-xs font-medium text-muted-foreground">
                       Group by
                     </Label>
-                    <div className="flex h-9 w-fit items-center gap-1 rounded-lg border bg-muted/40 p-1">
+                    <div className="flex h-9 w-full items-center gap-1 rounded-lg border bg-muted/40 p-1 sm:w-fit">
                       {(["daily", "weekly", "monthly"] as ReportPeriod[]).map(
                         (item) => {
                           const Icon =
@@ -636,7 +643,7 @@ export default function ReportsPage() {
                               size="sm"
                               variant={period === item ? "default" : "ghost"}
                               onClick={() => setPeriod(item)}
-                              className="h-7 gap-1.5 px-2.5 text-xs"
+                              className="h-7 flex-1 gap-1.5 px-2.5 text-xs sm:flex-none"
                             >
                               <Icon className="h-3.5 w-3.5" />
                               {periodLabels[item]}
@@ -647,7 +654,7 @@ export default function ReportsPage() {
                     </div>
                   </div>
 
-                  <div className="flex items-end gap-3">
+                  <div className="grid w-full grid-cols-2 gap-3 sm:w-auto">
                     <div className="space-y-1.5">
                       <Label
                         htmlFor="report-from"
@@ -715,7 +722,7 @@ export default function ReportsPage() {
 
           {loading ? (
             <div className="space-y-6">
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
                 {Array.from({ length: 6 }).map((_, index) => (
                   <div
                     key={index}
@@ -732,7 +739,7 @@ export default function ReportsPage() {
           ) : (
             <>
               {/* Overall Summary Cards */}
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
                 {kpis.map((kpi) => (
                   <Card
                     key={kpi.label}
@@ -750,7 +757,7 @@ export default function ReportsPage() {
                         </span>
                       </div>
                       <CardTitle
-                        className={`text-2xl font-bold tracking-tight tabular-nums ${kpi.valueClass}`}
+                        className={`break-words text-xl font-bold tracking-tight tabular-nums sm:text-2xl ${kpi.valueClass}`}
                       >
                         {kpi.value}
                       </CardTitle>
@@ -769,7 +776,7 @@ export default function ReportsPage() {
                     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
                       <CalendarDays className="h-4 w-4" />
                     </span>
-                    <div>
+                    <div className="min-w-0">
                       <CardTitle className="text-base font-semibold">
                         {periodLabels[period]} Report
                       </CardTitle>
@@ -788,13 +795,14 @@ export default function ReportsPage() {
 
                 <CardContent className="space-y-4">
                   {/* Period Totals */}
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                     <div className="rounded-xl border bg-slate-50/60 px-3 py-2.5 dark:bg-slate-900/40">
                       <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                        Slots / Booked
+                        Slots / Active
                       </p>
                       <p className="mt-1 text-xl font-bold tabular-nums">
-                        {periodTotals.total} / {periodTotals.booked}
+                        {periodTotals.total} /{" "}
+                        {periodTotals.booked + periodTotals.paymentReceived}
                       </p>
                     </div>
                     <div className="rounded-xl border border-emerald-500/20 bg-emerald-50/70 px-3 py-2.5 dark:bg-emerald-950/25">
@@ -835,7 +843,7 @@ export default function ReportsPage() {
                     </div>
                   </div>
 
-                  <div className="overflow-x-auto rounded-xl border">
+                  <div className="hidden overflow-x-auto rounded-xl border lg:block">
                     <Table>
                       <TableHeader>
                         <TableRow className="bg-slate-50/80 hover:bg-slate-50/80 dark:bg-slate-900/60 dark:hover:bg-slate-900/60">
@@ -846,13 +854,13 @@ export default function ReportsPage() {
                             Total
                           </TableHead>
                           <TableHead className="text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                            Available
-                          </TableHead>
-                          <TableHead className="text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                             Booked
                           </TableHead>
                           <TableHead className="text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                            Blocked
+                            Payment Received
+                          </TableHead>
+                          <TableHead className="text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                            Cancelled
                           </TableHead>
                           <TableHead className="text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                             Peak
@@ -886,25 +894,31 @@ export default function ReportsPage() {
                                 <TableCell className="text-right">
                                   <Badge
                                     variant="outline"
-                                    className="border-green-500/50 bg-green-50 tabular-nums text-green-700 dark:bg-green-950/30 dark:text-green-400"
-                                  >
-                                    {summary.available}
-                                  </Badge>
-                                </TableCell>
-                                <TableCell className="text-right">
-                                  <Badge
-                                    variant="outline"
-                                    className="border-blue-500/50 bg-blue-50 tabular-nums text-blue-700 dark:bg-blue-950/30 dark:text-blue-400"
+                                    className={`tabular-nums ${slotStatusBadgeClass(
+                                      "booked"
+                                    )}`}
                                   >
                                     {summary.booked}
                                   </Badge>
                                 </TableCell>
                                 <TableCell className="text-right">
                                   <Badge
-                                    variant="secondary"
-                                    className="tabular-nums"
+                                    variant="outline"
+                                    className={`tabular-nums ${slotStatusBadgeClass(
+                                      "payment_received"
+                                    )}`}
                                   >
-                                    {summary.blocked}
+                                    {summary.paymentReceived}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell className="text-right">
+                                  <Badge
+                                    variant="outline"
+                                    className={`tabular-nums ${slotStatusBadgeClass(
+                                      "cancelled"
+                                    )}`}
+                                  >
+                                    {summary.cancelled}
                                   </Badge>
                                 </TableCell>
                                 <TableCell className="text-right tabular-nums">
@@ -961,19 +975,13 @@ export default function ReportsPage() {
                               {periodTotals.total}
                             </TableCell>
                             <TableCell className="text-right tabular-nums">
-                              {periodSummaries.reduce(
-                                (sum, row) => sum + row.available,
-                                0
-                              )}
-                            </TableCell>
-                            <TableCell className="text-right tabular-nums">
                               {periodTotals.booked}
                             </TableCell>
                             <TableCell className="text-right tabular-nums">
-                              {periodSummaries.reduce(
-                                (sum, row) => sum + row.blocked,
-                                0
-                              )}
+                              {periodTotals.paymentReceived}
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">
+                              {periodTotals.cancelled}
                             </TableCell>
                             <TableCell className="text-right tabular-nums">
                               {periodSummaries.reduce(
@@ -1001,6 +1009,102 @@ export default function ReportsPage() {
                       )}
                     </Table>
                   </div>
+
+                  {/* Mobile / tablet period summary cards */}
+                  <div className="space-y-3 lg:hidden">
+                    {periodSummaries.length === 0 ? (
+                      <div className="flex h-48 flex-col items-center justify-center gap-2 rounded-xl border px-4 text-center">
+                        <span className="grid h-10 w-10 place-items-center rounded-full bg-muted text-muted-foreground">
+                          <CalendarDays className="h-5 w-5" />
+                        </span>
+                        <p className="text-sm font-medium">
+                          {hasDateFilter
+                            ? "No report data for this date range"
+                            : "No report data available"}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {hasDateFilter
+                            ? "Try selecting a different date range or clear the filter."
+                            : "Add booking slots or expenses to see reports here."}
+                        </p>
+                      </div>
+                    ) : (
+                      periodSummaries.map((summary) => {
+                        const net = summary.revenue - summary.expenses;
+                        return (
+                          <div
+                            key={summary.key}
+                            className="rounded-xl border bg-card p-4 shadow-xs"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <p className="min-w-0 break-words text-sm font-semibold text-foreground">
+                                {summary.label}
+                              </p>
+                              <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                                {summary.total} total · {summary.peak} peak
+                              </span>
+                            </div>
+
+                            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                              <Badge
+                                variant="outline"
+                                className={slotStatusBadgeClass("booked")}
+                              >
+                                {summary.booked} Booked
+                              </Badge>
+                              <Badge
+                                variant="outline"
+                                className={slotStatusBadgeClass(
+                                  "payment_received"
+                                )}
+                              >
+                                {summary.paymentReceived} Payment Received
+                              </Badge>
+                              <Badge
+                                variant="outline"
+                                className={slotStatusBadgeClass("cancelled")}
+                              >
+                                {summary.cancelled} Cancelled
+                              </Badge>
+                            </div>
+
+                            <div className="mt-3 grid grid-cols-3 gap-2 border-t pt-3">
+                              <div className="min-w-0">
+                                <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                                  Revenue
+                                </p>
+                                <p className="mt-0.5 break-words text-sm font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                                  {inr(summary.revenue)}
+                                </p>
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                                  Expenses
+                                </p>
+                                <p className="mt-0.5 break-words text-sm font-bold tabular-nums text-rose-600 dark:text-rose-400">
+                                  {inr(summary.expenses)}
+                                </p>
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                                  Net
+                                </p>
+                                <p
+                                  className={`mt-0.5 break-words text-sm font-bold tabular-nums ${
+                                    net >= 0
+                                      ? "text-emerald-600 dark:text-emerald-400"
+                                      : "text-rose-600 dark:text-rose-400"
+                                  }`}
+                                >
+                                  {inr(net)}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
                 </CardContent>
               </Card>
 
@@ -1009,12 +1113,12 @@ export default function ReportsPage() {
                 {/* Slot Status Breakdown */}
                 <Card className="shadow-sm">
                   <CardHeader className="pb-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2.5">
                         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400">
                           <CalendarDays className="h-4 w-4" />
                         </span>
-                        <div>
+                        <div className="min-w-0">
                           <CardTitle className="text-base font-semibold">
                             Slot Status Breakdown
                           </CardTitle>
@@ -1054,11 +1158,12 @@ export default function ReportsPage() {
                                 {occupancyRate}%
                               </p>
                               <p className="mt-0.5 text-xs text-muted-foreground">
-                                Booked occupancy
+                                Active occupancy
                               </p>
                             </div>
                             <p className="pb-1 text-xs text-muted-foreground tabular-nums">
-                              {stats.booked} of {stats.totalSlots} slot(s) booked
+                              {stats.activeBookings} of {stats.totalSlots}{" "}
+                              slot(s) active
                             </p>
                           </div>
                           <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted">
@@ -1092,7 +1197,7 @@ export default function ReportsPage() {
                           ))}
                         </div>
 
-                        <div className="flex items-center justify-between border-t pt-3 text-xs text-muted-foreground">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-xs text-muted-foreground">
                           <span>{stats.peakSlots} peak slot(s)</span>
                           <span>{stats.offPeakSlots} off-peak slot(s)</span>
                         </div>
@@ -1104,12 +1209,12 @@ export default function ReportsPage() {
                 {/* Expense Breakdown */}
                 <Card className="shadow-sm">
                   <CardHeader className="pb-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2.5">
                         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400">
                           <BarChart3 className="h-4 w-4" />
                         </span>
-                        <div>
+                        <div className="min-w-0">
                           <CardTitle className="text-base font-semibold">
                             Expense Breakdown
                           </CardTitle>

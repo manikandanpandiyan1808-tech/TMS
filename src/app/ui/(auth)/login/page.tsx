@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { CheckCircle2, Loader2 } from "lucide-react";
+import { CheckCircle2, Eye, EyeOff, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,6 +17,7 @@ const FEATURES = [
 export default function GameOnLoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
@@ -56,7 +57,6 @@ export default function GameOnLoginPage() {
             id: data.userId,
             name: data.name,
             email: data.email || email,
-            role: data.role,
           })
         );
         // Store the 24-hour session expiry so the client can enforce it
@@ -77,7 +77,7 @@ export default function GameOnLoginPage() {
   };
 
   return (
-    <div className="grid min-h-screen bg-slate-50 lg:grid-cols-2 dark:bg-slate-950">
+    <div className="grid min-h-svh bg-slate-50 lg:grid-cols-2 dark:bg-slate-950">
       {/* LEFT: Form */}
       <main className="flex items-center justify-center px-5 py-10 sm:px-10">
         <div className="w-full max-w-sm">
@@ -135,7 +135,7 @@ export default function GameOnLoginPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                  placeholder="you@example.com"
+                  placeholder="Enter your email"
                   className="h-11 border-slate-200 focus-visible:ring-2 focus-visible:ring-primary dark:border-slate-700"
                 />
               </div>
@@ -147,15 +147,25 @@ export default function GameOnLoginPage() {
                 >
                   Password
                 </Label>
-                <Input
-                  id="password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  placeholder="••••••••"
-                  className="h-11 border-slate-200 focus-visible:ring-2 focus-visible:ring-primary dark:border-slate-700"
-                />
+                <div className="relative">
+                  <Input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    placeholder="Enter your password"
+                    className="h-11 border-slate-200 pr-11 focus-visible:ring-2 focus-visible:ring-primary dark:border-slate-700"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((visible) => !visible)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-slate-500 transition hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
               </div>
 
               <Button

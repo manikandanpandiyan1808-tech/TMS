@@ -25,13 +25,16 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import Header from "@/components/global/header";
+import {
+  getSlotStatusLabel,
+  isRevenueSlotStatus,
+  slotStatusBadgeClass,
+} from "@/lib/slot-status";
 
 interface User {
   id: string;
   name: string;
   email: string;
-  role: string;
-  status: string;
   createdAt: string;
 }
 
@@ -114,13 +117,6 @@ const getDateParts = (date: string) => {
 };
 
 const inr = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
-
-const statusBadgeClass = (status: string) =>
-  status === "available"
-    ? "border-green-500/50 text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-950/30 capitalize"
-    : status === "booked"
-      ? "border-blue-500/50 text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/30 capitalize"
-      : "border-muted-foreground/30 text-muted-foreground capitalize";
 
 async function fetchDashboardData(): Promise<{
   users: User[];
@@ -238,16 +234,22 @@ export default function DashboardPage() {
     const todayBooked = todaySlots.filter(
       (slot) => slot.status === "booked"
     ).length;
-    const todayAvailable = todaySlots.filter(
-      (slot) => slot.status === "available"
+    const todayPaid = todaySlots.filter(
+      (slot) => slot.status === "payment_received"
+    ).length;
+    const todayCancelled = todaySlots.filter(
+      (slot) => slot.status === "cancelled"
     ).length;
 
-    const available = slots.filter((s) => s.status === "available").length;
     const booked = slots.filter((s) => s.status === "booked").length;
-    const blocked = slots.filter((s) => s.status === "blocked").length;
+    const paymentReceived = slots.filter(
+      (s) => s.status === "payment_received"
+    ).length;
+    const cancelled = slots.filter((s) => s.status === "cancelled").length;
+    const activeBookings = booked + paymentReceived;
 
     const bookedRevenue = slots
-      .filter((s) => s.status === "booked")
+      .filter((s) => isRevenueSlotStatus(s.status))
       .reduce((sum, s) => sum + s.price, 0);
 
     const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0);
@@ -257,11 +259,8 @@ export default function DashboardPage() {
 
     const netIncome = bookedRevenue - totalExpenses;
     const occupancy =
-      slots.length > 0 ? Math.round((booked / slots.length) * 100) : 0;
+      slots.length > 0 ? Math.round((activeBookings / slots.length) * 100) : 0;
 
-    const staffCount = users.filter(
-      (u) => u.role.toLowerCase() === "admin"
-    ).length;
     const upcomingCount = slots.filter((s) => s.date >= todayKey).length;
 
     const expenseByCategory = new Map<string, number>();
@@ -283,17 +282,18 @@ export default function DashboardPage() {
     return {
       todaySlots: todaySlots.length,
       todayBooked,
-      todayAvailable,
+      todayPaid,
+      todayCancelled,
       totalSlots: slots.length,
-      available,
       booked,
-      blocked,
+      paymentReceived,
+      cancelled,
+      activeBookings,
       bookedRevenue,
       totalExpenses,
       monthExpenses,
       netIncome,
       occupancy,
-      staffCount,
       totalUsers: users.length,
       upcomingCount,
       categoryTotals,
@@ -317,7 +317,7 @@ export default function DashboardPage() {
       );
       const key = toIsoDate(date);
       const revenue = slots
-        .filter((slot) => slot.date === key && slot.status === "booked")
+        .filter((slot) => slot.date === key && isRevenueSlotStatus(slot.status))
         .reduce((sum, slot) => sum + slot.price, 0);
       const dayExpenses = expenses
         .filter((expense) => expense.date === key)
@@ -380,16 +380,16 @@ export default function DashboardPage() {
     {
       label: "Today's Slots",
       value: String(stats.todaySlots),
-      sub: `${stats.todayBooked} booked · ${stats.todayAvailable} available`,
+      sub: `${stats.todayBooked} booked · ${stats.todayPaid} payment received · ${stats.todayCancelled} cancelled`,
       icon: CalendarClock,
       iconClass:
         "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400",
       valueClass: "text-slate-900 dark:text-white",
     },
     {
-      label: "Booked Revenue",
+      label: "Booking Revenue",
       value: inr(stats.bookedRevenue),
-      sub: `From ${stats.booked} booked slot(s)`,
+      sub: `From ${stats.activeBookings} active booking(s)`,
       icon: IndianRupee,
       iconClass:
         "bg-sky-50 text-sky-600 dark:bg-sky-950/40 dark:text-sky-400",
@@ -407,7 +407,7 @@ export default function DashboardPage() {
     {
       label: "Net Income",
       value: inr(stats.netIncome),
-      sub: "Booked revenue − total expenses",
+      sub: "Booking revenue − total expenses",
       icon: stats.netIncome >= 0 ? TrendingUp : TrendingDown,
       iconClass:
         stats.netIncome >= 0
@@ -422,24 +422,23 @@ export default function DashboardPage() {
 
   const statusRows = [
     {
-      label: "Available",
-      value: stats.available,
-      tileClass:
-        "bg-green-50/80 dark:bg-green-950/25 border-green-500/20",
-      valueClass: "text-green-700 dark:text-green-400",
-    },
-    {
       label: "Booked",
       value: stats.booked,
       tileClass: "bg-blue-50/80 dark:bg-blue-950/25 border-blue-500/20",
       valueClass: "text-blue-700 dark:text-blue-400",
     },
     {
-      label: "Blocked",
-      value: stats.blocked,
+      label: "Payment Received",
+      value: stats.paymentReceived,
       tileClass:
-        "bg-slate-50 dark:bg-slate-900 border-slate-200/80 dark:border-slate-800",
-      valueClass: "text-slate-700 dark:text-slate-300",
+        "bg-emerald-50/80 dark:bg-emerald-950/25 border-emerald-500/20",
+      valueClass: "text-emerald-700 dark:text-emerald-400",
+    },
+    {
+      label: "Cancelled",
+      value: stats.cancelled,
+      tileClass: "bg-rose-50/80 dark:bg-rose-950/25 border-rose-500/20",
+      valueClass: "text-rose-700 dark:text-rose-400",
     },
   ];
 
@@ -461,8 +460,8 @@ export default function DashboardPage() {
         </Button>
       </Header>
 
-      <div className="min-h-screen bg-slate-50 p-5 dark:bg-slate-950 md:p-8">
-        <div className="mx-auto max-w-6xl space-y-6">
+      <div className="min-h-[calc(100svh-4rem)] bg-slate-50 p-4 dark:bg-slate-950 sm:p-5 md:p-8">
+        <div className="mx-auto max-w-6xl min-w-0 space-y-6">
           {error && (
             <div className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
               {error}
@@ -472,7 +471,7 @@ export default function DashboardPage() {
           {loading ? (
             <div className="space-y-6">
               <div className="h-44 animate-pulse rounded-2xl bg-slate-200/70 dark:bg-slate-800" />
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
                 {Array.from({ length: 4 }).map((_, index) => (
                   <div
                     key={index}
@@ -488,7 +487,7 @@ export default function DashboardPage() {
           ) : (
             <>
               {/* Hero */}
-              <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-900 p-6 text-white shadow-lg shadow-emerald-950/10 sm:p-8">
+              <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-900 p-5 text-white shadow-lg shadow-emerald-950/10 sm:p-8">
                 <div
                   aria-hidden
                   className="pointer-events-none absolute inset-0"
@@ -505,7 +504,7 @@ export default function DashboardPage() {
                       <span className="h-1.5 w-1.5 rounded-full bg-lime-300" />
                       Admin overview
                     </p>
-                    <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">
+                    <h1 className="mt-3 text-xl font-bold tracking-tight sm:text-3xl">
                       {userName ? `Welcome back, ${userName}` : "Welcome back"}
                     </h1>
                     <p className="mt-2 text-sm leading-relaxed text-emerald-100/75">
@@ -514,33 +513,33 @@ export default function DashboardPage() {
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap gap-2">
+                  <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                     <Link
                       href="/ui/admin/slots/slot-form"
-                      className="inline-flex h-10 items-center gap-2 rounded-xl bg-lime-300 px-4 text-sm font-bold text-emerald-950 shadow-sm transition hover:bg-lime-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-300/70"
+                      className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-lime-300 px-3 text-sm font-bold text-emerald-950 shadow-sm transition hover:bg-lime-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-300/70 sm:px-4"
                     >
-                      <CalendarPlus className="h-4 w-4" />
+                      <CalendarPlus className="h-4 w-4 shrink-0" />
                       Add Slot
                     </Link>
                     <Link
                       href="/ui/admin/expenses/expense-form"
-                      className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                      className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 sm:px-4"
                     >
-                      <Wallet className="h-4 w-4" />
+                      <Wallet className="h-4 w-4 shrink-0" />
                       Add Expense
                     </Link>
                     <Link
                       href="/ui/admin/reports"
-                      className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/15 px-4 text-sm font-semibold text-white/85 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                      className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-white/15 px-3 text-sm font-semibold text-white/85 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 sm:px-4"
                     >
-                      <BarChart3 className="h-4 w-4" />
+                      <BarChart3 className="h-4 w-4 shrink-0" />
                       Reports
                     </Link>
                     <Link
                       href="/ui/admin/staff"
-                      className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/15 px-4 text-sm font-semibold text-white/85 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                      className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-white/15 px-3 text-sm font-semibold text-white/85 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 sm:px-4"
                     >
-                      <UserPlus className="h-4 w-4" />
+                      <UserPlus className="h-4 w-4 shrink-0" />
                       Staff
                     </Link>
                   </div>
@@ -548,7 +547,7 @@ export default function DashboardPage() {
               </section>
 
               {/* KPI cards */}
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
                 {kpis.map((kpi) => (
                   <Card
                     key={kpi.label}
@@ -566,7 +565,7 @@ export default function DashboardPage() {
                         </span>
                       </div>
                       <CardTitle
-                        className={`text-2xl font-bold tracking-tight ${kpi.valueClass}`}
+                        className={`break-words text-xl font-bold tracking-tight sm:text-2xl ${kpi.valueClass}`}
                       >
                         {kpi.value}
                       </CardTitle>
@@ -586,7 +585,7 @@ export default function DashboardPage() {
                       <span className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
                         <TrendingUp className="h-4 w-4" />
                       </span>
-                      <div>
+                      <div className="min-w-0">
                         <CardTitle className="text-base font-semibold">
                           Revenue &amp; Expenses
                         </CardTitle>
@@ -683,7 +682,7 @@ export default function DashboardPage() {
                       <span className="grid h-8 w-8 place-items-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400">
                         <CalendarDays className="h-4 w-4" />
                       </span>
-                      <div>
+                      <div className="min-w-0">
                         <CardTitle className="text-base font-semibold">
                           Slot Status
                         </CardTitle>
@@ -700,7 +699,8 @@ export default function DashboardPage() {
                           {stats.occupancy}%
                         </p>
                         <p className="pb-1 text-xs text-muted-foreground">
-                          {stats.booked} of {stats.totalSlots} slot(s) booked
+                          {stats.activeBookings} of {stats.totalSlots} slot(s)
+                          active
                         </p>
                       </div>
                       <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted">
@@ -729,11 +729,9 @@ export default function DashboardPage() {
                       ))}
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 border-t pt-3 text-xs text-muted-foreground">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-xs text-muted-foreground">
                       <span>{stats.totalSlots} total slot(s)</span>
-                      <span>
-                        {stats.staffCount} staff · {stats.totalUsers} account(s)
-                      </span>
+                      <span>{stats.totalUsers} account(s)</span>
                     </div>
                   </CardContent>
                 </Card>
@@ -744,11 +742,11 @@ export default function DashboardPage() {
                 <Card className="shadow-sm lg:col-span-3">
                   <CardHeader className="pb-4">
                     <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-2.5">
-                        <span className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
                           <CalendarClock className="h-4 w-4" />
                         </span>
-                        <div>
+                        <div className="min-w-0">
                           <CardTitle className="text-base font-semibold">
                             Upcoming Schedule
                           </CardTitle>
@@ -794,7 +792,7 @@ export default function DashboardPage() {
                           return (
                             <li
                               key={slot.id}
-                              className="flex items-center gap-3 py-3 first:pt-0 last:pb-0"
+                              className="flex items-start gap-3 py-3 first:pt-0 last:pb-0"
                             >
                               <div className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
                                 <span className="text-sm font-bold leading-none">
@@ -805,27 +803,31 @@ export default function DashboardPage() {
                                 </span>
                               </div>
                               <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
-                                  {formatTime(slot.startTime)} –{" "}
-                                  {formatTime(slot.endTime)}
-                                </p>
+                                <div className="flex items-start justify-between gap-2">
+                                  <p className="min-w-0 truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                                    {formatTime(slot.startTime)} –{" "}
+                                    {formatTime(slot.endTime)}
+                                  </p>
+                                  <span className="shrink-0 text-sm font-semibold">
+                                    {inr(slot.price)}
+                                  </span>
+                                </div>
                                 <p className="mt-0.5 truncate text-xs text-muted-foreground">
                                   {slot.isPeak ? "Peak" : "Off-peak"}
                                   {slot.createdBy
                                     ? ` · by ${slot.createdBy}`
                                     : ""}
                                 </p>
-                              </div>
-                              <div className="flex shrink-0 flex-col items-end gap-1">
-                                <span className="text-sm font-semibold">
-                                  {inr(slot.price)}
-                                </span>
-                                <Badge
-                                  variant="outline"
-                                  className={statusBadgeClass(slot.status)}
-                                >
-                                  {slot.status}
-                                </Badge>
+                                <div className="mt-1.5">
+                                  <Badge
+                                    variant="outline"
+                                    className={slotStatusBadgeClass(
+                                      slot.status
+                                    )}
+                                  >
+                                    {getSlotStatusLabel(slot.status)}
+                                  </Badge>
+                                </div>
                               </div>
                             </li>
                           );
@@ -838,11 +840,11 @@ export default function DashboardPage() {
                 <Card className="shadow-sm lg:col-span-2">
                   <CardHeader className="pb-4">
                     <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-2.5">
-                        <span className="grid h-8 w-8 place-items-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400">
                           <Wallet className="h-4 w-4" />
                         </span>
-                        <div>
+                        <div className="min-w-0">
                           <CardTitle className="text-base font-semibold">
                             Recent Expenses
                           </CardTitle>
@@ -917,7 +919,7 @@ export default function DashboardPage() {
                     <span className="grid h-8 w-8 place-items-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400">
                       <BarChart3 className="h-4 w-4" />
                     </span>
-                    <div>
+                    <div className="min-w-0">
                       <CardTitle className="text-base font-semibold">
                         Top Expense Categories
                       </CardTitle>
